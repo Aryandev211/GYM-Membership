@@ -1,0 +1,20 @@
+{
+  "expo": {
+    "name": "Pulse Club",
+    "slug": "pulse-club",
+    "scheme": "pulseclub",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "android": {
+      "package": "com.pulseclub.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0b100d"
+      }
+    },
+    "plugins": [
+      "expo-router"
+    ]
+  }
+}
