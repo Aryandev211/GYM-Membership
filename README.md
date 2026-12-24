@@ -13,6 +13,7 @@ For a connected Android device, enable USB debugging and run `npm run android`.
 
 ## Frontend screens
 
+- **Visual style:** refined dark surfaces, high-contrast citrus accents, safe-area-aware layouts, and a slide-out navigation drawer.
 - **Overview:** club metrics, weekly activity, recent members, and a quick check-in shortcut.
 - **Members:** searchable member directory with active, due soon, and expired filters.
 - **Check-in:** manual member check-in interactions and a scanner placeholder for future QR integration.

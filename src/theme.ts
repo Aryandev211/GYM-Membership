@@ -1,34 +1,34 @@
 import { StyleSheet } from "react-native";
 
 export const colors = {
-  background: "#0b100d",
-  surface: "#131a15",
-  surfaceRaised: "#19221b",
-  border: "#263229",
-  text: "#f2f5ef",
-  muted: "#89958b",
-  accent: "#d3ff63",
-  accentDark: "#26351a",
-  orange: "#ffad70",
-  red: "#ff7777",
-  blue: "#8fc7ff",
+  background: "#0d100e",
+  surface: "#171c18",
+  surfaceRaised: "#202721",
+  border: "#2b332d",
+  text: "#f5f7f3",
+  muted: "#929b94",
+  accent: "#c9f36a",
+  accentDark: "#29391e",
+  orange: "#f4b477",
+  red: "#f17f78",
+  blue: "#8bbdf2",
 };
 
 export const radius = {
-  card: 22,
-  control: 14,
+  card: 24,
+  control: 16,
   pill: 999,
 };
 
 export const commonStyles = StyleSheet.create({
   page: {
-    paddingHorizontal: 22,
-    paddingTop: 14,
+    paddingHorizontal: 20,
+    paddingTop: 18,
     paddingBottom: 32,
-    gap: 24,
+    gap: 26,
   },
   section: {
-    gap: 14,
+    gap: 15,
   },
   sectionHeading: {
     flexDirection: "row",
@@ -37,9 +37,9 @@ export const commonStyles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 18,
+    fontSize: 19,
     fontWeight: "700",
-    letterSpacing: -0.4,
+    letterSpacing: -0.5,
   },
   sectionAction: {
     color: colors.accent,
@@ -51,6 +51,7 @@ export const commonStyles = StyleSheet.create({
     borderColor: colors.border,
     borderWidth: 1,
     borderRadius: radius.card,
+    overflow: "hidden",
   },
   eyebrow: {
     color: colors.muted,

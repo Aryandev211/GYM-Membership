@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, MemberRow, PageHeader, Panel, SearchField, SectionHeading, StatusBadge } from "../../src/components";
 import { members } from "../../src/data";
 import { colors, commonStyles, radius } from "../../src/theme";
@@ -23,35 +24,36 @@ export default function CheckInScreen() {
   };
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={commonStyles.page} showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <ScrollView contentContainerStyle={commonStyles.page} showsVerticalScrollIndicator={false}>
       <PageHeader eyebrow="WELCOME IN" title="Check-in" subtitle="Find a member and get them moving." />
 
       <Panel style={styles.counterCard}>
-        <View style={styles.counterIcon}><Ionicons name="people" size={22} color={colors.background} /></View>
+        <View style={styles.counterIcon}><Ionicons name="people" size={21} color={colors.accent} /></View>
         <View style={styles.counterCopy}>
           <Text style={styles.counterNumber}>38</Text>
-          <Text style={styles.counterLabel}>members checked in today</Text>
+          <Text style={styles.counterLabel}>CHECK-INS TODAY</Text>
         </View>
-        <View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>LIVE</Text></View>
+        <View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>OPEN</Text></View>
       </Panel>
 
       <View style={styles.scannerCard}>
-        <View style={styles.scannerDecoration} />
-        <View style={styles.scannerIcon}><Ionicons name="scan-outline" size={30} color={colors.accent} /></View>
-        <Text style={styles.scannerTitle}>Scan member pass</Text>
-        <Text style={styles.scannerSubtitle}>QR scanning can be connected when your backend is ready.</Text>
+        <Text style={styles.scannerEyebrow}>FAST ENTRY</Text>
+        <View style={styles.scannerIcon}><Ionicons name="qr-code-outline" size={29} color={colors.accent} /></View>
+        <Text style={styles.scannerTitle}>Scan a membership pass</Text>
+        <Text style={styles.scannerSubtitle}>Check a member in with their personal QR code.</Text>
         <TouchableOpacity
           style={styles.scannerButton}
           activeOpacity={0.8}
           onPress={() => Alert.alert("Scanner unavailable", "QR scanning can be added when the membership backend is connected.")}
         >
-          <Ionicons name="qr-code-outline" size={17} color={colors.background} />
-          <Text style={styles.scannerButtonText}>Open scanner</Text>
+          <Ionicons name="scan-outline" size={17} color={colors.background} />
+          <Text style={styles.scannerButtonText}>Open QR scanner</Text>
         </TouchableOpacity>
       </View>
 
       <View style={commonStyles.section}>
-        <SectionHeading title="Or check in manually" />
+        <SectionHeading title="Manual check-in" />
         <SearchField value={query} onChangeText={setQuery} placeholder="Search by member name" />
         <View style={styles.memberList}>
           {availableMembers.map((member) => {
@@ -94,28 +96,29 @@ export default function CheckInScreen() {
         </Panel>
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  counterCard: { flexDirection: "row", alignItems: "center", gap: 13 },
-  counterIcon: { width: 46, height: 46, borderRadius: 15, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
-  counterCopy: { flex: 1, gap: 2 },
-  counterNumber: { color: colors.text, fontSize: 24, fontWeight: "800", letterSpacing: -0.5 },
-  counterLabel: { color: colors.muted, fontSize: 11 },
-  livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 9, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.accentDark },
+  counterCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.surfaceRaised, borderRadius: 22, paddingVertical: 15 },
+  counterIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: colors.accentDark, alignItems: "center", justifyContent: "center" },
+  counterCopy: { flex: 1, gap: 3 },
+  counterNumber: { color: colors.text, fontSize: 25, fontWeight: "800", letterSpacing: -0.6 },
+  counterLabel: { color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 0.8 },
+  livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.accentDark },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
   liveText: { color: colors.accent, fontSize: 9, fontWeight: "800", letterSpacing: 0.8 },
-  scannerCard: { overflow: "hidden", alignItems: "center", paddingHorizontal: 24, paddingVertical: 23, borderWidth: 1, borderColor: "#354232", borderRadius: 23, backgroundColor: "#151e16", gap: 9 },
-  scannerDecoration: { position: "absolute", width: 170, height: 170, borderRadius: 85, top: -111, right: -55, backgroundColor: "#1c2a18" },
-  scannerIcon: { width: 58, height: 58, borderRadius: 20, backgroundColor: colors.accentDark, alignItems: "center", justifyContent: "center" },
-  scannerTitle: { color: colors.text, fontSize: 18, fontWeight: "800", marginTop: 3 },
-  scannerSubtitle: { color: colors.muted, fontSize: 12, textAlign: "center", lineHeight: 18 },
-  scannerButton: { flexDirection: "row", alignItems: "center", gap: 7, backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: 16, paddingVertical: 10, marginTop: 5 },
+  scannerCard: { overflow: "hidden", alignItems: "center", paddingHorizontal: 24, paddingVertical: 25, borderWidth: 1, borderColor: colors.border, borderRadius: 25, backgroundColor: colors.surface, gap: 11 },
+  scannerEyebrow: { alignSelf: "stretch", color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
+  scannerIcon: { width: 66, height: 66, borderRadius: 22, backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderWidth: 1, alignItems: "center", justifyContent: "center", marginVertical: 3 },
+  scannerTitle: { color: colors.text, fontSize: 19, fontWeight: "800", letterSpacing: -0.4, marginTop: 2 },
+  scannerSubtitle: { color: colors.muted, fontSize: 12, textAlign: "center", lineHeight: 18, maxWidth: 260 },
+  scannerButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: 20, paddingVertical: 12, marginTop: 5 },
   scannerButtonText: { color: colors.background, fontSize: 12, fontWeight: "800" },
   memberList: { gap: 10 },
-  memberCard: { padding: 13 },
+  memberCard: { padding: 13, borderRadius: 24 },
   checkinFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 11, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
   planText: { color: colors.muted, fontSize: 11 },
   checkButton: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.accent, paddingHorizontal: 11, paddingVertical: 8, borderRadius: radius.pill },

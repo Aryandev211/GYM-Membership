@@ -1,6 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useMemo, useState } from "react";
 import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { SafeAreaView } from "react-native-safe-area-context";
 import { MemberRow, PageHeader, SearchField, StatusBadge } from "../../src/components";
 import { members } from "../../src/data";
 import { colors, commonStyles, radius } from "../../src/theme";
@@ -22,22 +23,25 @@ export default function MembersScreen() {
   );
 
   return (
-    <ScrollView style={styles.screen} contentContainerStyle={commonStyles.page} showsVerticalScrollIndicator={false}>
+    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <ScrollView contentContainerStyle={commonStyles.page} showsVerticalScrollIndicator={false}>
       <PageHeader
         eyebrow="YOUR COMMUNITY"
         title="Members"
-        subtitle="246 members · 8 memberships need attention"
+        subtitle={`${members.length} members in your directory`}
         action={
           <TouchableOpacity
             accessibilityLabel="Add member"
             onPress={() => Alert.alert("Add member", "Member creation will be available when the gym backend is connected.")}
             style={styles.addButton}
           >
-            <Ionicons name="add" size={23} color={colors.background} />
+            <Ionicons name="add" size={18} color={colors.background} />
+            <Text style={styles.addButtonText}>Add</Text>
           </TouchableOpacity>
         }
       />
       <SearchField value={query} onChangeText={setQuery} />
+      <Text style={styles.filterLabel}>MEMBERSHIP STATUS</Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.filters}>
         {filters.map((item) => (
           <TouchableOpacity
@@ -46,7 +50,7 @@ export default function MembersScreen() {
             style={[styles.filterChip, filter === item && styles.filterChipActive]}
           >
             <Text style={[styles.filterText, filter === item && styles.filterTextActive]}>{item}</Text>
-            {item === "All" ? <Text style={[styles.filterCount, filter === item && styles.filterTextActive]}>246</Text> : null}
+            {item === "All" ? <Text style={[styles.filterCount, filter === item && styles.filterTextActive]}>{members.length}</Text> : null}
           </TouchableOpacity>
         ))}
       </ScrollView>
@@ -56,8 +60,8 @@ export default function MembersScreen() {
       </View>
       <View style={styles.memberList}>
         {filteredMembers.length ? (
-          filteredMembers.map((member, index) => (
-            <View key={member.id} style={[styles.memberCard, index === 0 && styles.firstCard]}>
+          filteredMembers.map((member) => (
+            <View key={member.id} style={styles.memberCard}>
               <MemberRow member={member} trailing={<StatusBadge status={member.status} />} />
               <View style={styles.memberFooter}>
                 <Text style={styles.footerLabel}>NEXT BILLING</Text>
@@ -79,28 +83,30 @@ export default function MembersScreen() {
         <Text style={styles.noteText}>Member records are sample data for this frontend preview.</Text>
       </View>
     </ScrollView>
+    </SafeAreaView>
   );
 }
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  addButton: { width: 46, height: 46, borderRadius: radius.control, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
-  filters: { gap: 8, paddingRight: 16 },
-  filterChip: { height: 38, borderRadius: radius.pill, paddingHorizontal: 14, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 7 },
+  addButton: { height: 44, borderRadius: radius.pill, backgroundColor: colors.accent, paddingHorizontal: 15, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 4 },
+  addButtonText: { color: colors.background, fontSize: 12, fontWeight: "800" },
+  filterLabel: { color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 1 },
+  filters: { gap: 8, paddingRight: 16, marginTop: -6 },
+  filterChip: { height: 39, borderRadius: radius.pill, paddingHorizontal: 15, backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderWidth: 1, flexDirection: "row", alignItems: "center", gap: 7 },
   filterChipActive: { backgroundColor: colors.accent, borderColor: colors.accent },
   filterText: { color: colors.muted, fontSize: 12, fontWeight: "700" },
   filterTextActive: { color: colors.background },
   filterCount: { color: colors.muted, fontSize: 10, fontWeight: "700" },
-  listHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: -3 },
-  listTitle: { color: colors.text, fontSize: 17, fontWeight: "700" },
+  listHeader: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: -2 },
+  listTitle: { color: colors.text, fontSize: 18, fontWeight: "700" },
   listCount: { color: colors.muted, fontSize: 11 },
-  memberList: { gap: 10 },
-  memberCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 19, paddingHorizontal: 14, paddingTop: 2 },
-  firstCard: { borderColor: "#354232" },
-  memberFooter: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 11, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-  footerLabel: { color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 0.7, flex: 1 },
+  memberList: { gap: 11 },
+  memberCard: { backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 23, paddingHorizontal: 15, paddingTop: 3 },
+  memberFooter: { flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 12, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
+  footerLabel: { color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 0.8, flex: 1 },
   footerValue: { color: colors.text, fontSize: 11, fontWeight: "600" },
-  emptyState: { alignItems: "center", gap: 8, paddingVertical: 36, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 20 },
+  emptyState: { alignItems: "center", gap: 8, paddingVertical: 36, backgroundColor: colors.surface, borderColor: colors.border, borderWidth: 1, borderRadius: 24 },
   emptyTitle: { color: colors.text, fontSize: 15, fontWeight: "700" },
   emptyCopy: { color: colors.muted, fontSize: 12, textAlign: "center" },
   note: { flexDirection: "row", alignItems: "center", gap: 8, marginTop: -7 },
