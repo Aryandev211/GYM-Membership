@@ -11,12 +11,35 @@ An Android-first gym membership management app frontend built with Expo, React N
 
 For a connected Android device, enable USB debugging and run `npm run android`.
 
-## Frontend screens
+## App features
 
 - **Visual style:** refined dark surfaces, high-contrast citrus accents, safe-area-aware layouts, and a slide-out navigation drawer.
-- **Overview:** club metrics, weekly activity, recent members, and a quick check-in shortcut.
-- **Members:** searchable member directory with active, due soon, and expired filters.
-- **Check-in:** manual member check-in interactions and a scanner placeholder for future QR integration.
-- **Plans:** membership tiers, pricing, included features, and member counts.
+- **Overview:** live member metrics, weekly check-ins, recent members, and a quick check-in shortcut.
+- **Members:** searchable member directory, membership status, and member creation.
+- **Check-in:** persistent manual attendance records. QR scanning is not configured.
+- **Plans:** membership tiers, pricing, included features, and live member counts.
 
-The app currently uses illustrative local sample data. Authentication, persistent storage, payments, and live QR scanning can be connected when the backend is available.
+The app uses Supabase Authentication and a PostgreSQL database. Admin sign-in is required to view or change gym data. Payments and QR scanning are not included.
+
+## Supabase setup
+
+1. Create a Supabase project.
+2. In the Supabase SQL Editor, run [`supabase/migrations/20261225180000_initial_schema.sql`](./supabase/migrations/20261225180000_initial_schema.sql).
+3. In Supabase **Authentication → Users**, create an admin user with an email and password. Copy the user's UUID.
+4. In the SQL Editor, grant that user gym-admin access by replacing the UUID below and running:
+
+   ```sql
+   insert into public.gym_admins (user_id)
+   values ('PASTE-AUTH-USER-UUID-HERE');
+   ```
+
+5. Copy `.env.example` to `.env` and fill in the project's URL and publishable (anon) key from Supabase **Project Settings → API**. Never put a `service_role` key in the app.
+6. Restart Expo after setting environment variables:
+
+   ```bash
+   npx expo start --tunnel --go
+   ```
+
+The app does not ship with sample member records; add members after signing in. New memberships are initially set to expire 30 days after creation. Membership status is calculated from that expiry date. The seeded Starter, Performance, and All access plans can be edited in Supabase.
+
+Pls use npx expo start --tunnel --go cmd in terminal for mobile viewing /Aryan B

@@ -1,24 +1,84 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
-import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useFocusEffect, useRouter } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, MemberRow, PageHeader, Panel, SectionHeading, StatusBadge } from "../../src/components";
-import { members } from "../../src/data";
+import { CheckIn, getCheckInsSince, getMembers } from "../../src/backend";
+import { useAuth } from "../../src/auth";
+import { Member } from "../../src/data";
 import { colors, commonStyles, radius } from "../../src/theme";
-
-const week = [
-  { day: "M", height: 45 },
-  { day: "T", height: 68 },
-  { day: "W", height: 56 },
-  { day: "T", height: 86 },
-  { day: "F", height: 62 },
-  { day: "S", height: 100, active: true },
-  { day: "S", height: 40 },
-];
 
 export default function OverviewScreen() {
   const router = useRouter();
+  const { signOut, session } = useAuth();
+  const [members, setMembers] = useState<Member[]>([]);
+  const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
   const recentMembers = members.slice(0, 3);
+  const todayCheckIns = checkIns.filter((checkIn) => new Date(checkIn.checked_in_at).toDateString() === new Date().toDateString()).length;
+  const dueSoon = members.filter((member) => member.status === "Due soon").length;
+  const activeMembers = members.filter((member) => member.status === "Active").length;
+  const week = useMemo(() => {
+    const today = new Date();
+    const days = Array.from({ length: 7 }, (_, index) => {
+      const date = new Date();
+      date.setDate(today.getDate() - (6 - index));
+      const count = checkIns.filter((checkIn) => new Date(checkIn.checked_in_at).toDateString() === date.toDateString()).length;
+      return {
+        day: new Intl.DateTimeFormat("en-US", { weekday: "narrow" }).format(date),
+        count,
+        active: index === 6,
+      };
+    });
+    const maxCount = Math.max(1, ...days.map((day) => day.count));
+    return days.map((day) => ({
+      ...day,
+      height: day.count ? Math.max(12, Math.round((day.count / maxCount) * 100)) : 8,
+    }));
+  }, [checkIns]);
+  const weekTotal = week.reduce((total, item) => total + item.count, 0);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    const startOfWeek = new Date();
+    startOfWeek.setHours(0, 0, 0, 0);
+    startOfWeek.setDate(startOfWeek.getDate() - 6);
+    try {
+      const [nextMembers, nextCheckIns] = await Promise.all([
+        getMembers(),
+        getCheckInsSince(startOfWeek),
+      ]);
+      setMembers(nextMembers);
+      setCheckIns(nextCheckIns);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load your club data.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void refresh();
+  }, [refresh]));
+
+  const handleSignOut = () => {
+    Alert.alert("Sign out", "Sign out of your gym admin account?", [
+      { text: "Cancel", style: "cancel" },
+      {
+        text: "Sign out",
+        style: "destructive",
+        onPress: () => {
+          void signOut().then(() => router.replace("/login")).catch((signOutError: unknown) => {
+            Alert.alert("Sign out failed", signOutError instanceof Error ? signOutError.message : "Please try again.");
+          });
+        },
+      },
+    ]);
+  };
+
   const todayLabel = new Intl.DateTimeFormat("en-US", {
     weekday: "long",
     month: "long",
@@ -36,13 +96,16 @@ export default function OverviewScreen() {
             <Text style={styles.brandCaption}>CLUB MANAGEMENT</Text>
           </View>
         </View>
-        <TouchableOpacity accessibilityLabel="Owner profile" style={styles.profileButton}>
-          <Avatar initials="AJ" color="#59664f" size={40} />
+        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sign out" onPress={handleSignOut} style={styles.profileButton}>
+          <Avatar initials={session?.user.email?.slice(0, 2).toUpperCase() ?? "GY"} color="#59664f" size={40} />
           <View style={styles.onlineDot} />
         </TouchableOpacity>
       </View>
 
-      <PageHeader eyebrow={todayLabel} title="Good morning, Alex" subtitle="Your club, at a glance." />
+      <PageHeader eyebrow={todayLabel} title="Your club" subtitle="Membership and attendance at a glance." />
+
+      {error ? <Text style={styles.errorText}>{error}</Text> : null}
+      {loading ? <ActivityIndicator color={colors.accent} /> : null}
 
       <Panel style={styles.heroCard}>
         <View style={styles.heroTop}>
@@ -53,48 +116,44 @@ export default function OverviewScreen() {
           <Ionicons name="people" size={19} color={colors.background} />
         </View>
         <View style={styles.heroMetric}>
-          <Text style={styles.heroValue}>246</Text>
+          <Text style={styles.heroValue}>{members.length}</Text>
           <View style={styles.heroGrowth}>
             <Ionicons name="trending-up" size={14} color={colors.background} />
-            <Text style={styles.heroGrowthText}>+12 this month</Text>
+            <Text style={styles.heroGrowthText}>{activeMembers} active</Text>
           </View>
         </View>
-        <View style={styles.heroProgressTrack}>
-          <View style={styles.heroProgressFill} />
-        </View>
-        <Text style={styles.heroFootnote}>Membership is up 8.4% from last month</Text>
+        <Text style={styles.heroFootnote}>Member records in your database</Text>
       </Panel>
 
       <View style={styles.statGrid}>
         <Panel style={styles.statCard}>
           <View style={styles.statTop}>
-            <Text style={styles.statLabel}>CHECK-INS</Text>
+            <Text style={styles.statLabel}>ACTIVE</Text>
             <Ionicons name="scan-outline" size={18} color={colors.orange} />
           </View>
-          <Text style={styles.statValue}>38</Text>
+          <Text style={styles.statValue}>{activeMembers}</Text>
           <View style={styles.statFoot}>
-            <Text style={styles.statTrendMuted}>Today</Text>
+            <Text style={styles.statTrendMuted}>members</Text>
           </View>
         </Panel>
         <Panel style={styles.statCard}>
           <View style={styles.statTop}>
-            <Text style={styles.statLabel}>REVENUE</Text>
-            <Ionicons name="wallet-outline" size={18} color={colors.blue} />
+            <Text style={styles.statLabel}>CHECK-INS</Text>
+            <Ionicons name="scan-outline" size={18} color={colors.blue} />
           </View>
-          <Text style={styles.statValue}>$12.8k</Text>
+          <Text style={styles.statValue}>{todayCheckIns}</Text>
           <View style={styles.statFoot}>
-            <Ionicons name="trending-up" size={13} color={colors.accent} />
-            <Text style={styles.statTrend}>This month</Text>
+            <Text style={styles.statTrendMuted}>today</Text>
           </View>
         </Panel>
         <Panel style={styles.statCard}>
           <View style={styles.statTop}>
-            <Text style={styles.statLabel}>EXPIRING</Text>
+            <Text style={styles.statLabel}>DUE SOON</Text>
             <Ionicons name="alert-circle-outline" size={18} color={colors.orange} />
           </View>
-          <Text style={styles.statValue}>08</Text>
+          <Text style={styles.statValue}>{dueSoon}</Text>
           <View style={styles.statFoot}>
-            <Text style={styles.statTrendMuted}>Next 7 days</Text>
+            <Text style={styles.statTrendMuted}>next 7 days</Text>
           </View>
         </Panel>
       </View>
@@ -104,12 +163,8 @@ export default function OverviewScreen() {
         <Panel style={styles.chartPanel}>
           <View style={styles.chartSummary}>
             <View>
-              <Text style={styles.chartValue}>1,284</Text>
-              <Text style={styles.chartCaption}>total visits this week</Text>
-            </View>
-            <View style={styles.chartChange}>
-              <Ionicons name="arrow-up" size={12} color={colors.accent} />
-              <Text style={styles.chartChangeText}>12%</Text>
+              <Text style={styles.chartValue}>{weekTotal}</Text>
+              <Text style={styles.chartCaption}>check-ins this week</Text>
             </View>
           </View>
           <View style={styles.chart}>
@@ -128,6 +183,7 @@ export default function OverviewScreen() {
       <View style={commonStyles.section}>
         <SectionHeading title="Recent members" action="View all" onAction={() => router.push("/(tabs)/members")} />
         <Panel style={styles.memberPanel}>
+          {!recentMembers.length ? <Text style={styles.emptyText}>Add your first member to get started.</Text> : null}
           {recentMembers.map((member) => (
             <MemberRow
               key={member.id}
@@ -169,8 +225,6 @@ const styles = StyleSheet.create({
   heroValue: { color: colors.background, fontSize: 52, lineHeight: 56, fontWeight: "800", letterSpacing: -2.5 },
   heroGrowth: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: "rgba(13,16,14,0.12)" },
   heroGrowthText: { color: colors.background, fontSize: 10, fontWeight: "800" },
-  heroProgressTrack: { height: 5, borderRadius: radius.pill, backgroundColor: "rgba(13,16,14,0.13)", overflow: "hidden" },
-  heroProgressFill: { width: "76%", height: "100%", borderRadius: radius.pill, backgroundColor: "#41592b" },
   heroFootnote: { color: "#40532b", fontSize: 11, fontWeight: "600" },
   statGrid: { flexDirection: "row", gap: 9 },
   statCard: { flex: 1, minHeight: 112, padding: 12, justifyContent: "space-between" },
@@ -184,8 +238,6 @@ const styles = StyleSheet.create({
   chartSummary: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   chartValue: { color: colors.text, fontSize: 25, fontWeight: "800", letterSpacing: -0.7 },
   chartCaption: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  chartChange: { flexDirection: "row", alignItems: "center", gap: 2, backgroundColor: colors.accentDark, borderRadius: radius.pill, paddingHorizontal: 9, paddingVertical: 5 },
-  chartChangeText: { color: colors.accent, fontSize: 11, fontWeight: "700" },
   chart: { height: 126, flexDirection: "row", gap: 10, marginTop: 20 },
   chartColumn: { flex: 1, alignItems: "center", gap: 8 },
   barTrack: { flex: 1, width: "100%", justifyContent: "flex-end", backgroundColor: "#2b342d", borderRadius: 7, overflow: "hidden" },
@@ -199,4 +251,6 @@ const styles = StyleSheet.create({
   quickCopy: { flex: 1, gap: 4 },
   quickTitle: { color: colors.background, fontSize: 14, fontWeight: "800" },
   quickSubtitle: { color: "#40532b", fontSize: 11, fontWeight: "600" },
+  errorText: { color: colors.red, fontSize: 12, lineHeight: 18 },
+  emptyText: { color: colors.muted, fontSize: 12, paddingVertical: 14 },
 });

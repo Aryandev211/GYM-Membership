@@ -1,14 +1,46 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useMemo, useState } from "react";
-import { Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useMemo, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Avatar, MemberRow, PageHeader, Panel, SearchField, SectionHeading, StatusBadge } from "../../src/components";
-import { members } from "../../src/data";
+import { createCheckIn, getCheckInsSince, getMembers } from "../../src/backend";
+import { Member } from "../../src/data";
 import { colors, commonStyles, radius } from "../../src/theme";
 
 export default function CheckInScreen() {
   const [query, setQuery] = useState("");
-  const [checkedIn, setCheckedIn] = useState<string[]>(["1", "2"]);
+  const [members, setMembers] = useState<Member[]>([]);
+  const [checkedIn, setCheckedIn] = useState<string[]>([]);
+  const [checkInCount, setCheckInCount] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [savingMemberId, setSavingMemberId] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      const startOfToday = new Date();
+      startOfToday.setHours(0, 0, 0, 0);
+      const [nextMembers, todayCheckIns] = await Promise.all([
+        getMembers(),
+        getCheckInsSince(startOfToday),
+      ]);
+      setMembers(nextMembers);
+      setCheckInCount(todayCheckIns.length);
+      setCheckedIn([...new Set(todayCheckIns.map((checkIn) => checkIn.member_id))]);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load check-ins.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void refresh();
+  }, [refresh]));
+
   const availableMembers = useMemo(
     () =>
       members.filter(
@@ -19,8 +51,17 @@ export default function CheckInScreen() {
     [query],
   );
 
-  const toggleCheckIn = (id: string) => {
-    setCheckedIn((current) => current.includes(id) ? current.filter((memberId) => memberId !== id) : [id, ...current]);
+  const checkIn = async (id: string) => {
+    setSavingMemberId(id);
+    setError(null);
+    try {
+      await createCheckIn(id);
+      await refresh();
+    } catch (checkInError) {
+      setError(checkInError instanceof Error ? checkInError.message : "Could not check in this member.");
+    } finally {
+      setSavingMemberId(null);
+    }
   };
 
   return (
@@ -31,7 +72,7 @@ export default function CheckInScreen() {
       <Panel style={styles.counterCard}>
         <View style={styles.counterIcon}><Ionicons name="people" size={21} color={colors.accent} /></View>
         <View style={styles.counterCopy}>
-          <Text style={styles.counterNumber}>38</Text>
+          <Text style={styles.counterNumber}>{checkInCount}</Text>
           <Text style={styles.counterLabel}>CHECK-INS TODAY</Text>
         </View>
         <View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>OPEN</Text></View>
@@ -42,11 +83,7 @@ export default function CheckInScreen() {
         <View style={styles.scannerIcon}><Ionicons name="qr-code-outline" size={29} color={colors.accent} /></View>
         <Text style={styles.scannerTitle}>Scan a membership pass</Text>
         <Text style={styles.scannerSubtitle}>Check a member in with their personal QR code.</Text>
-        <TouchableOpacity
-          style={styles.scannerButton}
-          activeOpacity={0.8}
-          onPress={() => Alert.alert("Scanner unavailable", "QR scanning can be added when the membership backend is connected.")}
-        >
+        <TouchableOpacity style={[styles.scannerButton, styles.scannerButtonDisabled]} disabled activeOpacity={0.8}>
           <Ionicons name="scan-outline" size={17} color={colors.background} />
           <Text style={styles.scannerButtonText}>Open QR scanner</Text>
         </TouchableOpacity>
@@ -55,8 +92,11 @@ export default function CheckInScreen() {
       <View style={commonStyles.section}>
         <SectionHeading title="Manual check-in" />
         <SearchField value={query} onChangeText={setQuery} placeholder="Search by member name" />
+        {error ? <Text style={styles.errorText}>{error}</Text> : null}
         <View style={styles.memberList}>
-          {availableMembers.map((member) => {
+          {loading ? <ActivityIndicator color={colors.accent} style={styles.loading} /> : null}
+          {!loading && !error && !availableMembers.length ? <Text style={styles.emptyCopy}>No eligible members found.</Text> : null}
+          {!loading && availableMembers.map((member) => {
             const isCheckedIn = checkedIn.includes(member.id);
             return (
               <Panel key={member.id} style={styles.memberCard}>
@@ -65,10 +105,13 @@ export default function CheckInScreen() {
                   <Text style={styles.planText}>{member.plan} plan</Text>
                   <TouchableOpacity
                     accessibilityRole="button"
-                    onPress={() => toggleCheckIn(member.id)}
-                    style={[styles.checkButton, isCheckedIn && styles.checkedButton]}
+                    disabled={isCheckedIn || savingMemberId === member.id}
+                    onPress={() => void checkIn(member.id)}
+                    style={[styles.checkButton, isCheckedIn && styles.checkedButton, savingMemberId === member.id && styles.checkButtonDisabled]}
                   >
-                    <Ionicons name={isCheckedIn ? "checkmark" : "add"} size={16} color={isCheckedIn ? colors.accent : colors.background} />
+                    {savingMemberId === member.id
+                      ? <ActivityIndicator color={colors.accent} size="small" />
+                      : <Ionicons name={isCheckedIn ? "checkmark" : "add"} size={16} color={isCheckedIn ? colors.accent : colors.background} />}
                     <Text style={[styles.checkButtonText, isCheckedIn && styles.checkedButtonText]}>
                       {isCheckedIn ? "Checked in" : "Check in"}
                     </Text>
@@ -81,8 +124,9 @@ export default function CheckInScreen() {
       </View>
 
       <View style={commonStyles.section}>
-        <SectionHeading title="Checked in now" action={`${checkedIn.length} members`} />
+        <SectionHeading title="Checked in today" action={`${checkedIn.length} members`} />
         <Panel style={styles.currentPanel}>
+          {!checkedIn.length ? <Text style={styles.emptyCopy}>No member check-ins recorded today.</Text> : null}
           {members.filter((member) => checkedIn.includes(member.id)).map((member) => (
             <View key={member.id} style={styles.currentRow}>
               <Avatar initials={member.initials} color={member.color} size={38} />
@@ -117,6 +161,7 @@ const styles = StyleSheet.create({
   scannerSubtitle: { color: colors.muted, fontSize: 12, textAlign: "center", lineHeight: 18, maxWidth: 260 },
   scannerButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: 20, paddingVertical: 12, marginTop: 5 },
   scannerButtonText: { color: colors.background, fontSize: 12, fontWeight: "800" },
+  scannerButtonDisabled: { opacity: 0.55 },
   memberList: { gap: 10 },
   memberCard: { padding: 13, borderRadius: 24 },
   checkinFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 11, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
@@ -125,9 +170,13 @@ const styles = StyleSheet.create({
   checkedButton: { backgroundColor: colors.accentDark },
   checkButtonText: { color: colors.background, fontSize: 11, fontWeight: "800" },
   checkedButtonText: { color: colors.accent },
+  checkButtonDisabled: { opacity: 0.65 },
   currentPanel: { paddingHorizontal: 14, paddingVertical: 2 },
   currentRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 11, borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
   currentInfo: { flex: 1, gap: 4 },
   currentName: { color: colors.text, fontSize: 13, fontWeight: "700" },
   currentTime: { color: colors.muted, fontSize: 10 },
+  loading: { paddingVertical: 24 },
+  emptyCopy: { color: colors.muted, fontSize: 12, textAlign: "center", paddingVertical: 14 },
+  errorText: { color: colors.red, fontSize: 12, lineHeight: 18 },
 });

@@ -1,11 +1,35 @@
 import { Ionicons } from "@expo/vector-icons";
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import { useFocusEffect } from "expo-router";
+import { useCallback, useState } from "react";
+import { ActivityIndicator, ScrollView, StyleSheet, Text, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { PageHeader, Panel, SectionHeading } from "../../src/components";
-import { plans } from "../../src/data";
+import { getPlans } from "../../src/backend";
+import { MembershipPlan } from "../../src/data";
 import { colors, commonStyles, radius } from "../../src/theme";
 
 export default function PlansScreen() {
+  const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const refresh = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+    try {
+      setPlans(await getPlans());
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load plans.");
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(useCallback(() => {
+    void refresh();
+  }, [refresh]));
+  const memberCount = plans.reduce((total, plan) => total + plan.members, 0);
+
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
     <ScrollView contentContainerStyle={commonStyles.page} showsVerticalScrollIndicator={false}>
@@ -14,18 +38,21 @@ export default function PlansScreen() {
       <Panel style={styles.summary}>
         <View style={styles.summaryIcon}><Ionicons name="layers-outline" size={20} color={colors.accent} /></View>
         <View style={styles.summaryCopy}>
-          <Text style={styles.summaryValue}>3</Text>
+          <Text style={styles.summaryValue}>{plans.length}</Text>
           <Text style={styles.summaryLabel}>membership tiers</Text>
         </View>
         <View style={styles.summaryDivider} />
         <View style={styles.summaryCopy}>
-          <Text style={styles.summaryValue}>246</Text>
+          <Text style={styles.summaryValue}>{memberCount}</Text>
           <Text style={styles.summaryLabel}>members enrolled</Text>
         </View>
       </Panel>
 
       <View style={commonStyles.section}>
         <SectionHeading title="Your membership plans" />
+        {loading ? <ActivityIndicator color={colors.accent} style={styles.loading} /> : null}
+        {error ? <Text style={styles.message}>{error}</Text> : null}
+        {!loading && !error && !plans.length ? <Text style={styles.message}>No active plans are configured yet.</Text> : null}
         {plans.map((plan) => (
           <Panel key={plan.name} style={[styles.planCard, plan.featured && styles.featuredCard]}>
             {plan.featured ? (
@@ -51,7 +78,7 @@ export default function PlansScreen() {
             <View style={styles.planMemberCount}>
               <Ionicons name="people-outline" size={15} color={colors.muted} />
               <Text style={styles.planMemberText}><Text style={styles.planMemberStrong}>{plan.members}</Text> members on this plan</Text>
-              <View style={styles.memberTrack}><View style={[styles.memberFill, { width: `${Math.round(plan.members / 246 * 100)}%` }]} /></View>
+              <View style={styles.memberTrack}><View style={[styles.memberFill, { width: `${memberCount ? Math.round(plan.members / memberCount * 100) : 0}%` }]} /></View>
             </View>
 
             <View style={styles.featureList}>
@@ -68,7 +95,7 @@ export default function PlansScreen() {
 
       <View style={styles.footnote}>
         <Ionicons name="information-circle-outline" size={16} color={colors.muted} />
-        <Text style={styles.footnoteText}>Prices and member counts are illustrative sample data.</Text>
+        <Text style={styles.footnoteText}>Plans and member counts come from your gym database.</Text>
       </View>
     </ScrollView>
     </SafeAreaView>
@@ -106,4 +133,6 @@ const styles = StyleSheet.create({
   featureText: { color: "#d2d8d2", fontSize: 12 },
   footnote: { flexDirection: "row", alignItems: "center", gap: 8 },
   footnoteText: { color: colors.muted, fontSize: 11, flex: 1 },
+  loading: { paddingVertical: 24 },
+  message: { color: colors.muted, fontSize: 12, lineHeight: 18 },
 });
