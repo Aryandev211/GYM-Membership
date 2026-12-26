@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { Href, usePathname, useRouter } from "expo-router";
-import { ReactNode, useEffect, useRef, useState } from "react";
-import { Animated, Modal, Pressable, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View } from "react-native";
+import { GlassStyle, GlassView, isLiquidGlassAvailable } from "expo-glass-effect";
+import { ReactNode, useRef, useState } from "react";
+import { Animated, Modal, Platform, Pressable, StyleProp, StyleSheet, Text, TextInput, TouchableOpacity, useWindowDimensions, View, ViewProps, ViewStyle } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Member, MemberStatus } from "./data";
 import { colors, commonStyles, radius } from "./theme";
@@ -19,13 +20,13 @@ export function PageHeader({
 }) {
   return (
     <View style={styles.header}>
-      <NavigationMenu />
-      <View style={styles.headerCopy}>
-        <Text style={commonStyles.eyebrow}>{eyebrow}</Text>
-        <Text style={styles.pageTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
+      <View style={styles.headerTop}>
+        <NavigationMenu />
+        <Text numberOfLines={1} style={[commonStyles.eyebrow, styles.headerEyebrow]}>{eyebrow}</Text>
+        {action}
       </View>
-      {action}
+      <Text style={styles.pageTitle}>{title}</Text>
+      {subtitle ? <Text style={styles.subtitle}>{subtitle}</Text> : null}
     </View>
   );
 }
@@ -49,38 +50,81 @@ function NavigationMenu() {
   const router = useRouter();
   const drawerWidth = Math.min(width * 0.84, 340);
   const slide = useRef(new Animated.Value(-drawerWidth)).current;
+  const backdropOpacity = useRef(new Animated.Value(0)).current;
+  const isClosing = useRef(false);
 
-  useEffect(() => {
-    if (visible) {
-      slide.setValue(-drawerWidth);
+  const openDrawer = () => {
+    isClosing.current = false;
+    slide.stopAnimation();
+    backdropOpacity.stopAnimation();
+    slide.setValue(-drawerWidth);
+    backdropOpacity.setValue(0);
+    setVisible(true);
+    requestAnimationFrame(() => {
+      Animated.parallel([
+        Animated.spring(slide, {
+          toValue: 0,
+          stiffness: 300,
+          damping: 32,
+          mass: 0.9,
+          overshootClamping: true,
+          useNativeDriver: true,
+        }),
+        Animated.timing(backdropOpacity, {
+          toValue: 1,
+          duration: 220,
+          useNativeDriver: true,
+        }),
+      ]).start();
+    });
+  };
+
+  const closeDrawer = (afterClose?: () => void) => {
+    if (isClosing.current) return;
+    isClosing.current = true;
+    Animated.parallel([
       Animated.timing(slide, {
-        toValue: 0,
-        duration: 220,
+        toValue: -drawerWidth,
+        duration: 190,
         useNativeDriver: true,
-      }).start();
-    }
-  }, [drawerWidth, slide, visible]);
+      }),
+      Animated.timing(backdropOpacity, {
+        toValue: 0,
+        duration: 170,
+        useNativeDriver: true,
+      }),
+    ]).start(({ finished }) => {
+      if (!finished) return;
+      setVisible(false);
+      isClosing.current = false;
+      afterClose?.();
+    });
+  };
 
   return (
     <>
-      <TouchableOpacity
+      <Pressable
         accessibilityRole="button"
         accessibilityLabel="Open navigation menu"
-        onPress={() => setVisible(true)}
+        onPress={openDrawer}
         style={styles.menuButton}
       >
-        <Ionicons name="menu-outline" size={23} color={colors.text} />
-      </TouchableOpacity>
+        <GlassSurface style={styles.menuGlass} glassEffectStyle="clear" pointerEvents="none">
+          <Ionicons name="menu-outline" size={22} color={colors.text} />
+        </GlassSurface>
+      </Pressable>
       <Modal
         visible={visible}
-        animationType="fade"
+        animationType="none"
         transparent
         statusBarTranslucent
-        onRequestClose={() => setVisible(false)}
+        onRequestClose={() => closeDrawer()}
       >
         <View style={styles.drawerOverlay}>
-          <Pressable accessibilityLabel="Close navigation menu" style={StyleSheet.absoluteFill} onPress={() => setVisible(false)} />
+          <Animated.View style={[StyleSheet.absoluteFill, styles.drawerBackdrop, { opacity: backdropOpacity }]} />
+          <Pressable accessibilityLabel="Close navigation menu" style={StyleSheet.absoluteFill} onPress={() => closeDrawer()} />
           <Animated.View style={[styles.drawer, { width: drawerWidth, transform: [{ translateX: slide }] }]}>
+            <GlassSurface style={styles.drawerMaterial} pointerEvents="none" />
             <SafeAreaView style={styles.drawerSafeArea} edges={["top", "bottom"]}>
               <View style={styles.drawerHeader}>
                 <View style={styles.drawerBrandMark}>
@@ -93,7 +137,7 @@ function NavigationMenu() {
                 <TouchableOpacity
                   accessibilityRole="button"
                   accessibilityLabel="Close navigation menu"
-                  onPress={() => setVisible(false)}
+                  onPress={() => closeDrawer()}
                   style={styles.drawerClose}
                 >
                   <Ionicons name="close" size={20} color={colors.muted} />
@@ -112,8 +156,7 @@ function NavigationMenu() {
                       accessibilityRole="button"
                       accessibilityState={{ selected: active }}
                       onPress={() => {
-                        setVisible(false);
-                        router.replace(item.href);
+                        closeDrawer(() => router.replace(item.href));
                       }}
                       style={[styles.drawerItem, active && styles.drawerItemActive]}
                     >
@@ -162,8 +205,44 @@ export function IconButton({
   );
 }
 
-export function Panel({ children, style }: { children: ReactNode; style?: object }) {
-  return <View style={[commonStyles.panel, styles.panel, style]}>{children}</View>;
+const supportsNativeLiquidGlass = Platform.OS === "ios" && isLiquidGlassAvailable();
+
+export function GlassSurface({
+  children,
+  style,
+  glassEffectStyle = "regular",
+  pointerEvents,
+}: {
+  children?: ReactNode;
+  style?: StyleProp<ViewStyle>;
+  glassEffectStyle?: GlassStyle;
+  pointerEvents?: ViewProps["pointerEvents"];
+}) {
+  if (!supportsNativeLiquidGlass) {
+    return <View pointerEvents={pointerEvents} style={style}>{children}</View>;
+  }
+
+  return (
+    <GlassView
+      colorScheme="dark"
+      glassEffectStyle={glassEffectStyle}
+      pointerEvents={pointerEvents}
+      style={[style, styles.nativeGlass]}
+    >
+      {children}
+    </GlassView>
+  );
+}
+
+export function Panel({ children, style }: { children: ReactNode; style?: StyleProp<ViewStyle> }) {
+  const panelStyle = [commonStyles.panel, styles.panel, style];
+  const hasCustomSurface = Boolean(StyleSheet.flatten(style)?.backgroundColor);
+
+  if (!hasCustomSurface) {
+    return <GlassSurface style={panelStyle}>{children}</GlassSurface>;
+  }
+
+  return <View style={panelStyle}>{children}</View>;
 }
 
 export function SectionHeading({
@@ -220,7 +299,7 @@ export function SearchField({
   placeholder?: string;
 }) {
   return (
-    <View style={styles.search}>
+    <GlassSurface style={styles.search} glassEffectStyle="clear">
       <Ionicons name="search-outline" size={19} color={colors.muted} />
       <TextInput
         accessibilityLabel={placeholder}
@@ -236,7 +315,7 @@ export function SearchField({
           <Ionicons name="close-circle" size={18} color={colors.muted} />
         </TouchableOpacity>
       ) : null}
-    </View>
+    </GlassSurface>
   );
 }
 
@@ -249,45 +328,54 @@ export function MemberRow({
   trailing?: ReactNode;
   onPress?: () => void;
 }) {
-  return (
-    <TouchableOpacity
-      accessibilityRole={onPress ? "button" : undefined}
-      activeOpacity={onPress ? 0.75 : 1}
-      onPress={onPress}
-      style={styles.memberRow}
-    >
+  const content = (
+    <>
       <Avatar initials={member.initials} color={member.color} />
       <View style={styles.memberInfo}>
         <Text numberOfLines={1} style={styles.memberName}>{member.name}</Text>
         <Text numberOfLines={1} style={styles.memberMeta}>{member.plan} · {member.lastVisit}</Text>
       </View>
       {trailing}
-    </TouchableOpacity>
+    </>
   );
+
+  if (onPress) {
+    return (
+      <Pressable accessibilityRole="button" onPress={onPress} style={styles.memberRow}>
+        {content}
+      </Pressable>
+    );
+  }
+
+  return <View style={styles.memberRow}>{content}</View>;
 }
 
 const styles = StyleSheet.create({
   header: {
+    gap: 10,
+  },
+  headerTop: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    gap: 11,
+    gap: 12,
   },
-  headerCopy: {
+  headerEyebrow: {
     flex: 1,
-    gap: 6,
+    fontSize: 10,
+    letterSpacing: 1.25,
   },
   pageTitle: {
     color: colors.text,
-    fontSize: 29,
+    fontSize: 34,
     fontWeight: "800",
-    letterSpacing: -1.1,
-    lineHeight: 35,
+    letterSpacing: -1.5,
+    lineHeight: 40,
   },
   subtitle: {
     color: colors.muted,
     fontSize: 14,
-    lineHeight: 20,
+    lineHeight: 21,
+    maxWidth: 330,
   },
   iconButton: {
     width: 48,
@@ -302,6 +390,10 @@ const styles = StyleSheet.create({
   menuButton: {
     width: 44,
     height: 44,
+  },
+  menuGlass: {
+    width: 44,
+    height: 44,
     borderRadius: radius.control,
     borderColor: colors.border,
     borderWidth: 1,
@@ -311,16 +403,24 @@ const styles = StyleSheet.create({
   },
   drawerOverlay: {
     flex: 1,
-    backgroundColor: "rgba(0,0,0,0.62)",
+  },
+  drawerBackdrop: {
+    backgroundColor: "#000",
   },
   drawer: {
     position: "absolute",
     top: 0,
     bottom: 0,
     left: 0,
-    backgroundColor: colors.background,
     borderRightColor: colors.border,
-    borderRightWidth: 1,
+    borderRightWidth: StyleSheet.hairlineWidth,
+  },
+  drawerMaterial: {
+    ...StyleSheet.absoluteFill,
+    backgroundColor: colors.surface,
+  },
+  nativeGlass: {
+    backgroundColor: "transparent",
   },
   drawerSafeArea: {
     flex: 1,
@@ -453,6 +553,8 @@ const styles = StyleSheet.create({
   avatar: {
     alignItems: "center",
     justifyContent: "center",
+    borderColor: "rgba(255,255,255,0.2)",
+    borderWidth: StyleSheet.hairlineWidth,
   },
   avatarText: {
     color: "#fff",

@@ -88,24 +88,35 @@ export default function OverviewScreen() {
   return (
     <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
     <ScrollView contentContainerStyle={commonStyles.page} showsVerticalScrollIndicator={false}>
-      <View style={styles.brandRow}>
-        <View style={styles.brand}>
-          <View style={styles.brandMark}><Ionicons name="barbell" size={19} color={colors.background} /></View>
-          <View>
-            <Text style={styles.brandName}>PULSE</Text>
-            <Text style={styles.brandCaption}>CLUB MANAGEMENT</Text>
-          </View>
-        </View>
-        <TouchableOpacity accessibilityRole="button" accessibilityLabel="Sign out" onPress={handleSignOut} style={styles.profileButton}>
-          <Avatar initials={session?.user.email?.slice(0, 2).toUpperCase() ?? "GY"} color="#59664f" size={40} />
-          <View style={styles.onlineDot} />
-        </TouchableOpacity>
-      </View>
+      <PageHeader
+        eyebrow={todayLabel}
+        title="Your club"
+        subtitle="Membership and attendance at a glance."
+        action={
+          <TouchableOpacity
+            accessibilityRole="button"
+            accessibilityLabel="Sign out"
+            onPress={handleSignOut}
+            style={styles.profileButton}
+          >
+            <Avatar initials={session?.user.email?.slice(0, 2).toUpperCase() ?? "GY"} color="#435365" size={40} />
+            <View style={styles.onlineDot} />
+          </TouchableOpacity>
+        }
+      />
 
-      <PageHeader eyebrow={todayLabel} title="Your club" subtitle="Membership and attendance at a glance." />
-
-      {error ? <Text style={styles.errorText}>{error}</Text> : null}
-      {loading ? <ActivityIndicator color={colors.accent} /> : null}
+      {error ? (
+        <Panel style={styles.errorCard}>
+          <Ionicons name="warning-outline" size={18} color={colors.red} />
+          <Text style={styles.errorText}>{error}</Text>
+        </Panel>
+      ) : null}
+      {loading ? (
+        <Panel style={styles.loadingCard}>
+          <ActivityIndicator color={colors.accent} size="small" />
+          <Text style={styles.loadingText}>Syncing club activity</Text>
+        </Panel>
+      ) : null}
 
       <Panel style={styles.heroCard}>
         <View style={styles.heroTop}>
@@ -129,7 +140,7 @@ export default function OverviewScreen() {
         <Panel style={styles.statCard}>
           <View style={styles.statTop}>
             <Text style={styles.statLabel}>ACTIVE</Text>
-            <Ionicons name="scan-outline" size={18} color={colors.orange} />
+            <Ionicons name="people-outline" size={18} color={colors.accent} />
           </View>
           <Text style={styles.statValue}>{activeMembers}</Text>
           <View style={styles.statFoot}>
@@ -209,14 +220,9 @@ export default function OverviewScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  brandRow: { flexDirection: "row", justifyContent: "space-between", alignItems: "center" },
-  brand: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandMark: { width: 42, height: 42, borderRadius: 15, backgroundColor: colors.accent, alignItems: "center", justifyContent: "center" },
-  brandName: { color: colors.text, fontSize: 15, fontWeight: "900", letterSpacing: 2 },
-  brandCaption: { color: colors.muted, fontSize: 8, fontWeight: "700", letterSpacing: 1 },
-  profileButton: { position: "relative" },
-  onlineDot: { position: "absolute", width: 10, height: 10, borderRadius: 5, right: 0, bottom: 0, backgroundColor: colors.accent, borderColor: colors.background, borderWidth: 2 },
-  heroCard: { backgroundColor: colors.accent, borderColor: colors.accent, padding: 21, gap: 14 },
+  profileButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
+  onlineDot: { position: "absolute", width: 10, height: 10, borderRadius: 5, right: 1, bottom: 1, backgroundColor: colors.accent, borderColor: colors.background, borderWidth: 2 },
+  heroCard: { backgroundColor: colors.accent, borderColor: colors.accent, padding: 22, gap: 15, borderRadius: 28 },
   heroTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   heroLabelWrap: { flexDirection: "row", alignItems: "center", gap: 8 },
   heroDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#385222" },
@@ -226,31 +232,34 @@ const styles = StyleSheet.create({
   heroGrowth: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: "rgba(13,16,14,0.12)" },
   heroGrowthText: { color: colors.background, fontSize: 10, fontWeight: "800" },
   heroFootnote: { color: "#40532b", fontSize: 11, fontWeight: "600" },
-  statGrid: { flexDirection: "row", gap: 9 },
-  statCard: { flex: 1, minHeight: 112, padding: 12, justifyContent: "space-between" },
+  statGrid: { flexDirection: "row", gap: 10 },
+  statCard: { flex: 1, minHeight: 116, padding: 14, justifyContent: "space-between", borderRadius: 22 },
   statTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 4 },
-  statLabel: { color: colors.muted, fontSize: 8, fontWeight: "800", letterSpacing: 0.55 },
-  statValue: { color: colors.text, fontSize: 21, fontWeight: "800", letterSpacing: -0.8 },
+  statLabel: { color: colors.muted, fontSize: 8, fontWeight: "800", letterSpacing: 0.5 },
+  statValue: { color: colors.text, fontSize: 23, fontWeight: "800", letterSpacing: -0.8 },
   statFoot: { flexDirection: "row", alignItems: "center", gap: 5 },
   statTrend: { color: colors.accent, fontSize: 9, fontWeight: "600" },
   statTrendMuted: { color: colors.muted, fontSize: 9 },
-  chartPanel: { paddingBottom: 16, backgroundColor: colors.surfaceRaised },
+  chartPanel: { paddingBottom: 16, borderRadius: 24 },
   chartSummary: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
   chartValue: { color: colors.text, fontSize: 25, fontWeight: "800", letterSpacing: -0.7 },
   chartCaption: { color: colors.muted, fontSize: 12, marginTop: 2 },
-  chart: { height: 126, flexDirection: "row", gap: 10, marginTop: 20 },
+  chart: { height: 132, flexDirection: "row", gap: 10, marginTop: 22 },
   chartColumn: { flex: 1, alignItems: "center", gap: 8 },
   barTrack: { flex: 1, width: "100%", justifyContent: "flex-end", backgroundColor: "#2b342d", borderRadius: 7, overflow: "hidden" },
   bar: { width: "100%", borderRadius: 7, backgroundColor: "#66745c" },
   barActive: { backgroundColor: colors.accent },
   chartDay: { color: colors.muted, fontSize: 10, fontWeight: "600" },
   chartDayActive: { color: colors.accent },
-  memberPanel: { paddingHorizontal: 15, paddingVertical: 3 },
-  quickAction: { flexDirection: "row", alignItems: "center", gap: 13, padding: 12, paddingRight: 18, borderRadius: radius.card, backgroundColor: colors.accent },
+  memberPanel: { paddingHorizontal: 16, paddingVertical: 3 },
+  quickAction: { flexDirection: "row", alignItems: "center", gap: 13, padding: 13, paddingRight: 18, borderRadius: 22, backgroundColor: colors.accent },
   quickIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: "#b6df5e", alignItems: "center", justifyContent: "center" },
   quickCopy: { flex: 1, gap: 4 },
   quickTitle: { color: colors.background, fontSize: 14, fontWeight: "800" },
   quickSubtitle: { color: "#40532b", fontSize: 11, fontWeight: "600" },
-  errorText: { color: colors.red, fontSize: 12, lineHeight: 18 },
+  errorCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, borderColor: "rgba(255,140,134,0.35)" },
+  errorText: { color: colors.red, fontSize: 12, lineHeight: 18, flex: 1 },
   emptyText: { color: colors.muted, fontSize: 12, paddingVertical: 14 },
+  loadingCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 13, paddingHorizontal: 16 },
+  loadingText: { color: colors.muted, fontSize: 12 },
 });

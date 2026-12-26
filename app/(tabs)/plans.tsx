@@ -54,7 +54,7 @@ export default function PlansScreen() {
         {error ? <Text style={styles.message}>{error}</Text> : null}
         {!loading && !error && !plans.length ? <Text style={styles.message}>No active plans are configured yet.</Text> : null}
         {plans.map((plan) => (
-          <Panel key={plan.name} style={[styles.planCard, plan.featured && styles.featuredCard]}>
+          <Panel key={plan.id} style={[styles.planCard, plan.featured && styles.featuredCard]}>
             {plan.featured ? (
               <View style={styles.popularBadge}>
                 <Ionicons name="star" size={10} color={colors.background} />
@@ -104,14 +104,14 @@ export default function PlansScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  summary: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.surfaceRaised, borderRadius: 22 },
+  summary: { flexDirection: "row", alignItems: "center", gap: 14, borderRadius: 22 },
   summaryIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: colors.accentDark, alignItems: "center", justifyContent: "center" },
   summaryCopy: { flex: 1, gap: 3 },
   summaryValue: { color: colors.text, fontSize: 21, fontWeight: "800" },
   summaryLabel: { color: colors.muted, fontSize: 10, fontWeight: "600" },
   summaryDivider: { width: 1, height: 39, backgroundColor: colors.border, marginHorizontal: 2 },
-  planCard: { padding: 19, gap: 18, borderRadius: 25 },
-  featuredCard: { borderColor: "#607944", backgroundColor: "#1b241a" },
+  planCard: { padding: 20, gap: 19, borderRadius: 26 },
+  featuredCard: { borderColor: "rgba(202,250,114,0.32)" },
   popularBadge: { flexDirection: "row", alignItems: "center", alignSelf: "flex-start", gap: 5, paddingHorizontal: 10, paddingVertical: 6, borderRadius: radius.pill, backgroundColor: colors.accent },
   popularText: { color: colors.background, fontSize: 9, fontWeight: "900", letterSpacing: 0.7 },
   planTop: { flexDirection: "row", alignItems: "center", gap: 12 },

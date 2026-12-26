@@ -1,34 +1,35 @@
 import { StyleSheet } from "react-native";
 
 export const colors = {
-  background: "#0d100e",
-  surface: "#171c18",
-  surfaceRaised: "#202721",
-  border: "#2b332d",
-  text: "#f5f7f3",
-  muted: "#929b94",
-  accent: "#c9f36a",
-  accentDark: "#29391e",
-  orange: "#f4b477",
-  red: "#f17f78",
-  blue: "#8bbdf2",
+  background: "#090d12",
+  surface: "#171e28",
+  surfaceRaised: "#202a36",
+  border: "rgba(227,236,248,0.13)",
+  text: "#f5f7fb",
+  muted: "#a2adbb",
+  accent: "#cafa72",
+  accentDark: "#2a3a20",
+  orange: "#f5ba83",
+  red: "#ff8c86",
+  blue: "#92c8ff",
+  glassTint: "#202a36",
 };
 
 export const radius = {
-  card: 24,
-  control: 16,
+  card: 26,
+  control: 18,
   pill: 999,
 };
 
 export const commonStyles = StyleSheet.create({
   page: {
-    paddingHorizontal: 20,
-    paddingTop: 18,
-    paddingBottom: 32,
-    gap: 26,
+    paddingHorizontal: 22,
+    paddingTop: 16,
+    paddingBottom: 40,
+    gap: 28,
   },
   section: {
-    gap: 15,
+    gap: 14,
   },
   sectionHeading: {
     flexDirection: "row",
@@ -37,9 +38,9 @@ export const commonStyles = StyleSheet.create({
   },
   sectionTitle: {
     color: colors.text,
-    fontSize: 19,
+    fontSize: 20,
     fontWeight: "700",
-    letterSpacing: -0.5,
+    letterSpacing: -0.6,
   },
   sectionAction: {
     color: colors.accent,
@@ -49,7 +50,7 @@ export const commonStyles = StyleSheet.create({
   panel: {
     backgroundColor: colors.surface,
     borderColor: colors.border,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderRadius: radius.card,
     overflow: "hidden",
   },

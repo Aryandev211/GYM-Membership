@@ -13,13 +13,15 @@ For a connected Android device, enable USB debugging and run `npm run android`.
 
 ## App features
 
-- **Visual style:** refined dark surfaces, high-contrast citrus accents, safe-area-aware layouts, and a slide-out navigation drawer.
+- **Visual style:** refined dark surfaces, high-contrast citrus accents, safe-area-aware layouts, a slide-out navigation drawer, and native Apple Liquid Glass cards on supported iOS versions.
 - **Overview:** live member metrics, weekly check-ins, recent members, and a quick check-in shortcut.
 - **Members:** searchable member directory, membership status, and member creation.
 - **Check-in:** persistent manual attendance records. QR scanning is not configured.
 - **Plans:** membership tiers, pricing, included features, and live member counts.
 
 The app uses Supabase Authentication and a PostgreSQL database. Admin sign-in is required to view or change gym data. Payments and QR scanning are not included.
+
+Native Liquid Glass cards require iOS 26 or later. Android and unsupported iOS versions retain the solid dark-card style.
 
 ## Supabase setup
 

@@ -16,7 +16,14 @@ export default function WorkspaceLayout() {
   if (!session || !isAdmin) return <Redirect href="/login" />;
 
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.background } }}>
+    <Stack
+      screenOptions={{
+        headerShown: false,
+        animation: "fade_from_bottom",
+        animationDuration: 260,
+        contentStyle: { backgroundColor: colors.background },
+      }}
+    >
       <Stack.Screen name="index" />
       <Stack.Screen name="members" />
       <Stack.Screen name="checkin" />

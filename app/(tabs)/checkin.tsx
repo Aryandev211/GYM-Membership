@@ -78,7 +78,7 @@ export default function CheckInScreen() {
         <View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>OPEN</Text></View>
       </Panel>
 
-      <View style={styles.scannerCard}>
+      <Panel style={styles.scannerCard}>
         <Text style={styles.scannerEyebrow}>FAST ENTRY</Text>
         <View style={styles.scannerIcon}><Ionicons name="qr-code-outline" size={29} color={colors.accent} /></View>
         <Text style={styles.scannerTitle}>Scan a membership pass</Text>
@@ -87,7 +87,7 @@ export default function CheckInScreen() {
           <Ionicons name="scan-outline" size={17} color={colors.background} />
           <Text style={styles.scannerButtonText}>Open QR scanner</Text>
         </TouchableOpacity>
-      </View>
+      </Panel>
 
       <View style={commonStyles.section}>
         <SectionHeading title="Manual check-in" />
@@ -146,24 +146,24 @@ export default function CheckInScreen() {
 
 const styles = StyleSheet.create({
   screen: { flex: 1, backgroundColor: colors.background },
-  counterCard: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.surfaceRaised, borderRadius: 22, paddingVertical: 15 },
-  counterIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: colors.accentDark, alignItems: "center", justifyContent: "center" },
+  counterCard: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderRadius: 23 },
+  counterIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: colors.accentDark, borderColor: "rgba(202,250,114,0.16)", borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   counterCopy: { flex: 1, gap: 3 },
   counterNumber: { color: colors.text, fontSize: 25, fontWeight: "800", letterSpacing: -0.6 },
   counterLabel: { color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 0.8 },
   livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.accentDark },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
   liveText: { color: colors.accent, fontSize: 9, fontWeight: "800", letterSpacing: 0.8 },
-  scannerCard: { overflow: "hidden", alignItems: "center", paddingHorizontal: 24, paddingVertical: 25, borderWidth: 1, borderColor: colors.border, borderRadius: 25, backgroundColor: colors.surface, gap: 11 },
+  scannerCard: { alignItems: "center", paddingHorizontal: 24, paddingVertical: 24, gap: 11, borderRadius: 25 },
   scannerEyebrow: { alignSelf: "stretch", color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
-  scannerIcon: { width: 66, height: 66, borderRadius: 22, backgroundColor: colors.surfaceRaised, borderColor: colors.border, borderWidth: 1, alignItems: "center", justifyContent: "center", marginVertical: 3 },
+  scannerIcon: { width: 66, height: 66, borderRadius: 22, backgroundColor: "rgba(202,250,114,0.09)", borderColor: "rgba(202,250,114,0.18)", borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center", marginVertical: 3 },
   scannerTitle: { color: colors.text, fontSize: 19, fontWeight: "800", letterSpacing: -0.4, marginTop: 2 },
   scannerSubtitle: { color: colors.muted, fontSize: 12, textAlign: "center", lineHeight: 18, maxWidth: 260 },
   scannerButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: 20, paddingVertical: 12, marginTop: 5 },
   scannerButtonText: { color: colors.background, fontSize: 12, fontWeight: "800" },
   scannerButtonDisabled: { opacity: 0.55 },
   memberList: { gap: 10 },
-  memberCard: { padding: 13, borderRadius: 24 },
+  memberCard: { padding: 15, borderRadius: 24 },
   checkinFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 11, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
   planText: { color: colors.muted, fontSize: 11 },
   checkButton: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.accent, paddingHorizontal: 11, paddingVertical: 8, borderRadius: radius.pill },
