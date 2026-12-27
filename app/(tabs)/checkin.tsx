@@ -1,14 +1,19 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import { ActivityIndicator, Button, Text } from "react-native-paper";
 import { Avatar, MemberRow, PageHeader, Panel, SearchField, SectionHeading, StatusBadge } from "../../src/components";
 import { createCheckIn, getCheckInsSince, getMembers } from "../../src/backend";
 import { Member } from "../../src/data";
-import { colors, commonStyles, radius } from "../../src/theme";
+import { createCommonStyles, Palette, radius } from "../../src/theme";
+import { useAppTheme } from "../../src/theme-context";
 
 export default function CheckInScreen() {
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const [query, setQuery] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
   const [checkedIn, setCheckedIn] = useState<string[]>([]);
@@ -70,7 +75,7 @@ export default function CheckInScreen() {
       <PageHeader eyebrow="WELCOME IN" title="Check-in" subtitle="Find a member and get them moving." />
 
       <Panel style={styles.counterCard}>
-        <View style={styles.counterIcon}><Ionicons name="people" size={21} color={colors.accent} /></View>
+        <View style={styles.counterIcon}><MaterialCommunityIcons name="account-group" size={21} color={colors.primary} /></View>
         <View style={styles.counterCopy}>
           <Text style={styles.counterNumber}>{checkInCount}</Text>
           <Text style={styles.counterLabel}>CHECK-INS TODAY</Text>
@@ -80,13 +85,12 @@ export default function CheckInScreen() {
 
       <Panel style={styles.scannerCard}>
         <Text style={styles.scannerEyebrow}>FAST ENTRY</Text>
-        <View style={styles.scannerIcon}><Ionicons name="qr-code-outline" size={29} color={colors.accent} /></View>
+        <View style={styles.scannerIcon}><MaterialCommunityIcons name="qrcode-scan" size={29} color={colors.primary} /></View>
         <Text style={styles.scannerTitle}>Scan a membership pass</Text>
         <Text style={styles.scannerSubtitle}>Check a member in with their personal QR code.</Text>
-        <TouchableOpacity style={[styles.scannerButton, styles.scannerButtonDisabled]} disabled activeOpacity={0.8}>
-          <Ionicons name="scan-outline" size={17} color={colors.background} />
-          <Text style={styles.scannerButtonText}>Open QR scanner</Text>
-        </TouchableOpacity>
+        <Button icon="qrcode-scan" mode="contained" disabled>
+          QR scanning unavailable
+        </Button>
       </Panel>
 
       <View style={commonStyles.section}>
@@ -103,19 +107,14 @@ export default function CheckInScreen() {
                 <MemberRow member={member} trailing={<StatusBadge status={member.status} />} />
                 <View style={styles.checkinFooter}>
                   <Text style={styles.planText}>{member.plan} plan</Text>
-                  <TouchableOpacity
-                    accessibilityRole="button"
+                  <Button
                     disabled={isCheckedIn || savingMemberId === member.id}
                     onPress={() => void checkIn(member.id)}
-                    style={[styles.checkButton, isCheckedIn && styles.checkedButton, savingMemberId === member.id && styles.checkButtonDisabled]}
+                    mode={isCheckedIn ? "contained-tonal" : "contained"}
+                    loading={savingMemberId === member.id}
                   >
-                    {savingMemberId === member.id
-                      ? <ActivityIndicator color={colors.accent} size="small" />
-                      : <Ionicons name={isCheckedIn ? "checkmark" : "add"} size={16} color={isCheckedIn ? colors.accent : colors.background} />}
-                    <Text style={[styles.checkButtonText, isCheckedIn && styles.checkedButtonText]}>
-                      {isCheckedIn ? "Checked in" : "Check in"}
-                    </Text>
-                  </TouchableOpacity>
+                    {isCheckedIn ? "Checked in" : "Check in"}
+                  </Button>
                 </View>
               </Panel>
             );
@@ -134,7 +133,7 @@ export default function CheckInScreen() {
                 <Text style={styles.currentName}>{member.name}</Text>
                 <Text style={styles.currentTime}>{member.lastVisit}</Text>
               </View>
-              <Ionicons name="checkmark-circle" size={20} color={colors.accent} />
+              <MaterialCommunityIcons name="check-circle" size={20} color={colors.primary} />
             </View>
           ))}
         </Panel>
@@ -144,39 +143,31 @@ export default function CheckInScreen() {
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const createStyles = (palette: Palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.background },
   counterCard: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderRadius: 23 },
-  counterIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: colors.accentDark, borderColor: "rgba(202,250,114,0.16)", borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
+  counterIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: palette.primaryContainer, borderColor: palette.outlineVariant, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
   counterCopy: { flex: 1, gap: 3 },
-  counterNumber: { color: colors.text, fontSize: 25, fontWeight: "800", letterSpacing: -0.6 },
-  counterLabel: { color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 0.8 },
-  livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: colors.accentDark },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.accent },
-  liveText: { color: colors.accent, fontSize: 9, fontWeight: "800", letterSpacing: 0.8 },
+  counterNumber: { color: palette.text, fontSize: 25, fontWeight: "600", letterSpacing: -0.6 },
+  counterLabel: { color: palette.muted, fontSize: 10, fontWeight: "600", letterSpacing: 0.5 },
+  livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: palette.primaryContainer },
+  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.primary },
+  liveText: { color: palette.onPrimaryContainer, fontSize: 9, fontWeight: "600", letterSpacing: 0.5 },
   scannerCard: { alignItems: "center", paddingHorizontal: 24, paddingVertical: 24, gap: 11, borderRadius: 25 },
-  scannerEyebrow: { alignSelf: "stretch", color: colors.muted, fontSize: 9, fontWeight: "800", letterSpacing: 1.1 },
-  scannerIcon: { width: 66, height: 66, borderRadius: 22, backgroundColor: "rgba(202,250,114,0.09)", borderColor: "rgba(202,250,114,0.18)", borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center", marginVertical: 3 },
-  scannerTitle: { color: colors.text, fontSize: 19, fontWeight: "800", letterSpacing: -0.4, marginTop: 2 },
-  scannerSubtitle: { color: colors.muted, fontSize: 12, textAlign: "center", lineHeight: 18, maxWidth: 260 },
-  scannerButton: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, backgroundColor: colors.accent, borderRadius: radius.pill, paddingHorizontal: 20, paddingVertical: 12, marginTop: 5 },
-  scannerButtonText: { color: colors.background, fontSize: 12, fontWeight: "800" },
-  scannerButtonDisabled: { opacity: 0.55 },
+  scannerEyebrow: { alignSelf: "stretch", color: palette.muted, fontSize: 10, fontWeight: "600", letterSpacing: 0.5 },
+  scannerIcon: { width: 66, height: 66, borderRadius: 22, backgroundColor: palette.secondaryContainer, borderColor: palette.outlineVariant, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center", marginVertical: 3 },
+  scannerTitle: { color: palette.text, fontSize: 19, fontWeight: "600", marginTop: 2 },
+  scannerSubtitle: { color: palette.muted, fontSize: 12, textAlign: "center", lineHeight: 18, maxWidth: 260 },
   memberList: { gap: 10 },
   memberCard: { padding: 15, borderRadius: 24 },
-  checkinFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 11, borderTopColor: colors.border, borderTopWidth: StyleSheet.hairlineWidth },
-  planText: { color: colors.muted, fontSize: 11 },
-  checkButton: { flexDirection: "row", alignItems: "center", gap: 4, backgroundColor: colors.accent, paddingHorizontal: 11, paddingVertical: 8, borderRadius: radius.pill },
-  checkedButton: { backgroundColor: colors.accentDark },
-  checkButtonText: { color: colors.background, fontSize: 11, fontWeight: "800" },
-  checkedButtonText: { color: colors.accent },
-  checkButtonDisabled: { opacity: 0.65 },
+  checkinFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 11, borderTopColor: palette.outlineVariant, borderTopWidth: StyleSheet.hairlineWidth },
+  planText: { color: palette.muted, fontSize: 11 },
   currentPanel: { paddingHorizontal: 14, paddingVertical: 2 },
-  currentRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 11, borderBottomColor: colors.border, borderBottomWidth: StyleSheet.hairlineWidth },
+  currentRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 11, borderBottomColor: palette.outlineVariant, borderBottomWidth: StyleSheet.hairlineWidth },
   currentInfo: { flex: 1, gap: 4 },
-  currentName: { color: colors.text, fontSize: 13, fontWeight: "700" },
-  currentTime: { color: colors.muted, fontSize: 10 },
+  currentName: { color: palette.text, fontSize: 13, fontWeight: "600" },
+  currentTime: { color: palette.muted, fontSize: 10 },
   loading: { paddingVertical: 24 },
-  emptyCopy: { color: colors.muted, fontSize: 12, textAlign: "center", paddingVertical: 14 },
-  errorText: { color: colors.red, fontSize: 12, lineHeight: 18 },
+  emptyCopy: { color: palette.muted, fontSize: 12, textAlign: "center", paddingVertical: 14 },
+  errorText: { color: palette.error, fontSize: 12, lineHeight: 18 },
 });

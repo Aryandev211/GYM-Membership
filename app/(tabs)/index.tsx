@@ -1,17 +1,22 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ActivityIndicator, Alert, ScrollView, StyleSheet, Text, TouchableOpacity, View } from "react-native";
+import { Alert, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { Avatar, MemberRow, PageHeader, Panel, SectionHeading, StatusBadge } from "../../src/components";
+import { ActivityIndicator, IconButton, Text, TouchableRipple } from "react-native-paper";
+import { MemberRow, PageHeader, Panel, SectionHeading, StatusBadge } from "../../src/components";
 import { CheckIn, getCheckInsSince, getMembers } from "../../src/backend";
 import { useAuth } from "../../src/auth";
 import { Member } from "../../src/data";
-import { colors, commonStyles, radius } from "../../src/theme";
+import { createCommonStyles, Palette, radius } from "../../src/theme";
+import { useAppTheme } from "../../src/theme-context";
 
 export default function OverviewScreen() {
   const router = useRouter();
-  const { signOut, session } = useAuth();
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
+  const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
+  const { signOut } = useAuth();
   const [members, setMembers] = useState<Member[]>([]);
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [loading, setLoading] = useState(true);
@@ -93,21 +98,20 @@ export default function OverviewScreen() {
         title="Your club"
         subtitle="Membership and attendance at a glance."
         action={
-          <TouchableOpacity
-            accessibilityRole="button"
+          <IconButton
             accessibilityLabel="Sign out"
+            icon="account-circle-outline"
+            mode="outlined"
+            size={24}
             onPress={handleSignOut}
             style={styles.profileButton}
-          >
-            <Avatar initials={session?.user.email?.slice(0, 2).toUpperCase() ?? "GY"} color="#435365" size={40} />
-            <View style={styles.onlineDot} />
-          </TouchableOpacity>
+          />
         }
       />
 
       {error ? (
         <Panel style={styles.errorCard}>
-          <Ionicons name="warning-outline" size={18} color={colors.red} />
+          <MaterialCommunityIcons name="alert-outline" size={18} color={colors.red} />
           <Text style={styles.errorText}>{error}</Text>
         </Panel>
       ) : null}
@@ -124,12 +128,12 @@ export default function OverviewScreen() {
             <View style={styles.heroDot} />
             <Text style={styles.heroLabel}>TOTAL MEMBERS</Text>
           </View>
-          <Ionicons name="people" size={19} color={colors.background} />
+          <MaterialCommunityIcons name="account-group" size={19} color={colors.onPrimaryContainer} />
         </View>
         <View style={styles.heroMetric}>
           <Text style={styles.heroValue}>{members.length}</Text>
           <View style={styles.heroGrowth}>
-            <Ionicons name="trending-up" size={14} color={colors.background} />
+            <MaterialCommunityIcons name="trending-up" size={14} color={colors.onPrimaryContainer} />
             <Text style={styles.heroGrowthText}>{activeMembers} active</Text>
           </View>
         </View>
@@ -140,7 +144,7 @@ export default function OverviewScreen() {
         <Panel style={styles.statCard}>
           <View style={styles.statTop}>
             <Text style={styles.statLabel}>ACTIVE</Text>
-            <Ionicons name="people-outline" size={18} color={colors.accent} />
+            <MaterialCommunityIcons name="account-group-outline" size={18} color={colors.primary} />
           </View>
           <Text style={styles.statValue}>{activeMembers}</Text>
           <View style={styles.statFoot}>
@@ -150,7 +154,7 @@ export default function OverviewScreen() {
         <Panel style={styles.statCard}>
           <View style={styles.statTop}>
             <Text style={styles.statLabel}>CHECK-INS</Text>
-            <Ionicons name="scan-outline" size={18} color={colors.blue} />
+            <MaterialCommunityIcons name="qrcode-scan" size={18} color={colors.secondary} />
           </View>
           <Text style={styles.statValue}>{todayCheckIns}</Text>
           <View style={styles.statFoot}>
@@ -160,7 +164,7 @@ export default function OverviewScreen() {
         <Panel style={styles.statCard}>
           <View style={styles.statTop}>
             <Text style={styles.statLabel}>DUE SOON</Text>
-            <Ionicons name="alert-circle-outline" size={18} color={colors.orange} />
+            <MaterialCommunityIcons name="alert-circle-outline" size={18} color={colors.tertiary} />
           </View>
           <Text style={styles.statValue}>{dueSoon}</Text>
           <View style={styles.statFoot}>
@@ -205,61 +209,63 @@ export default function OverviewScreen() {
         </Panel>
       </View>
 
-      <TouchableOpacity style={styles.quickAction} onPress={() => router.push("/(tabs)/checkin")}>
-        <View style={styles.quickIcon}><Ionicons name="scan-outline" size={20} color={colors.background} /></View>
+      <TouchableRipple style={styles.quickAction} onPress={() => router.push("/(tabs)/checkin")}>
+        <View style={styles.quickActionContent}>
+          <View style={styles.quickIcon}><MaterialCommunityIcons name="qrcode-scan" size={20} color={colors.primary} /></View>
         <View style={styles.quickCopy}>
           <Text style={styles.quickTitle}>Check in a member</Text>
           <Text style={styles.quickSubtitle}>Search or scan their membership pass</Text>
         </View>
-        <Ionicons name="arrow-forward" size={18} color={colors.background} />
-      </TouchableOpacity>
+          <MaterialCommunityIcons name="arrow-right" size={18} color={colors.onPrimary} />
+        </View>
+      </TouchableRipple>
     </ScrollView>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
-  screen: { flex: 1, backgroundColor: colors.background },
+const createStyles = (palette: Palette) => StyleSheet.create({
+  screen: { flex: 1, backgroundColor: palette.background },
   profileButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center" },
-  onlineDot: { position: "absolute", width: 10, height: 10, borderRadius: 5, right: 1, bottom: 1, backgroundColor: colors.accent, borderColor: colors.background, borderWidth: 2 },
-  heroCard: { backgroundColor: colors.accent, borderColor: colors.accent, padding: 22, gap: 15, borderRadius: 28 },
+  heroCard: { backgroundColor: palette.primaryContainer, borderColor: palette.primaryContainer, padding: 24, gap: 15, borderRadius: 28 },
   heroTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   heroLabelWrap: { flexDirection: "row", alignItems: "center", gap: 8 },
-  heroDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: "#385222" },
-  heroLabel: { color: "#334424", fontSize: 10, fontWeight: "900", letterSpacing: 1 },
+  heroDot: { width: 7, height: 7, borderRadius: 4, backgroundColor: palette.primary },
+  heroLabel: { color: palette.onPrimaryContainer, fontSize: 10, fontWeight: "700", letterSpacing: 0.7 },
   heroMetric: { flexDirection: "row", alignItems: "flex-end", justifyContent: "space-between" },
-  heroValue: { color: colors.background, fontSize: 52, lineHeight: 56, fontWeight: "800", letterSpacing: -2.5 },
-  heroGrowth: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: "rgba(13,16,14,0.12)" },
-  heroGrowthText: { color: colors.background, fontSize: 10, fontWeight: "800" },
-  heroFootnote: { color: "#40532b", fontSize: 11, fontWeight: "600" },
+  heroValue: { color: palette.onPrimaryContainer, fontSize: 52, lineHeight: 56, fontWeight: "700", letterSpacing: -2.5 },
+  heroGrowth: { flexDirection: "row", alignItems: "center", gap: 5, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: palette.surfaceContainerLow },
+  heroGrowthText: { color: palette.text, fontSize: 10, fontWeight: "600" },
+  heroFootnote: { color: palette.onPrimaryContainer, fontSize: 11, fontWeight: "500" },
   statGrid: { flexDirection: "row", gap: 10 },
   statCard: { flex: 1, minHeight: 116, padding: 14, justifyContent: "space-between", borderRadius: 22 },
   statTop: { flexDirection: "row", justifyContent: "space-between", alignItems: "center", gap: 4 },
-  statLabel: { color: colors.muted, fontSize: 8, fontWeight: "800", letterSpacing: 0.5 },
-  statValue: { color: colors.text, fontSize: 23, fontWeight: "800", letterSpacing: -0.8 },
+  statLabel: { color: palette.muted, fontSize: 9, fontWeight: "600", letterSpacing: 0.5 },
+  statValue: { color: palette.text, fontSize: 23, fontWeight: "700", letterSpacing: -0.8 },
   statFoot: { flexDirection: "row", alignItems: "center", gap: 5 },
-  statTrend: { color: colors.accent, fontSize: 9, fontWeight: "600" },
-  statTrendMuted: { color: colors.muted, fontSize: 9 },
+  statTrend: { color: palette.primary, fontSize: 9, fontWeight: "500" },
+  statTrendMuted: { color: palette.muted, fontSize: 9 },
   chartPanel: { paddingBottom: 16, borderRadius: 24 },
   chartSummary: { flexDirection: "row", justifyContent: "space-between", alignItems: "flex-start" },
-  chartValue: { color: colors.text, fontSize: 25, fontWeight: "800", letterSpacing: -0.7 },
-  chartCaption: { color: colors.muted, fontSize: 12, marginTop: 2 },
+  chartValue: { color: palette.text, fontSize: 25, fontWeight: "700", letterSpacing: -0.7 },
+  chartCaption: { color: palette.muted, fontSize: 12, marginTop: 2 },
   chart: { height: 132, flexDirection: "row", gap: 10, marginTop: 22 },
   chartColumn: { flex: 1, alignItems: "center", gap: 8 },
-  barTrack: { flex: 1, width: "100%", justifyContent: "flex-end", backgroundColor: "#2b342d", borderRadius: 7, overflow: "hidden" },
-  bar: { width: "100%", borderRadius: 7, backgroundColor: "#66745c" },
-  barActive: { backgroundColor: colors.accent },
-  chartDay: { color: colors.muted, fontSize: 10, fontWeight: "600" },
-  chartDayActive: { color: colors.accent },
+  barTrack: { flex: 1, width: "100%", justifyContent: "flex-end", backgroundColor: palette.surfaceContainerHigh, borderRadius: 7, overflow: "hidden" },
+  bar: { width: "100%", borderRadius: 7, backgroundColor: palette.secondary },
+  barActive: { backgroundColor: palette.primary },
+  chartDay: { color: palette.muted, fontSize: 10, fontWeight: "500" },
+  chartDayActive: { color: palette.primary },
   memberPanel: { paddingHorizontal: 16, paddingVertical: 3 },
-  quickAction: { flexDirection: "row", alignItems: "center", gap: 13, padding: 13, paddingRight: 18, borderRadius: 22, backgroundColor: colors.accent },
-  quickIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: "#b6df5e", alignItems: "center", justifyContent: "center" },
+  quickAction: { borderRadius: radius.medium, backgroundColor: palette.primary },
+  quickActionContent: { flexDirection: "row", alignItems: "center", gap: 13, padding: 16, paddingRight: 20 },
+  quickIcon: { width: 44, height: 44, borderRadius: 16, backgroundColor: palette.onPrimary, alignItems: "center", justifyContent: "center" },
   quickCopy: { flex: 1, gap: 4 },
-  quickTitle: { color: colors.background, fontSize: 14, fontWeight: "800" },
-  quickSubtitle: { color: "#40532b", fontSize: 11, fontWeight: "600" },
-  errorCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, borderColor: "rgba(255,140,134,0.35)" },
-  errorText: { color: colors.red, fontSize: 12, lineHeight: 18, flex: 1 },
-  emptyText: { color: colors.muted, fontSize: 12, paddingVertical: 14 },
+  quickTitle: { color: palette.onPrimary, fontSize: 14, fontWeight: "600" },
+  quickSubtitle: { color: palette.onPrimary, fontSize: 11, opacity: 0.86 },
+  errorCard: { flexDirection: "row", alignItems: "flex-start", gap: 10, padding: 14, backgroundColor: palette.errorContainer, borderColor: palette.error },
+  errorText: { color: palette.onErrorContainer, fontSize: 12, lineHeight: 18, flex: 1 },
+  emptyText: { color: palette.muted, fontSize: 12, paddingVertical: 14 },
   loadingCard: { flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 13, paddingHorizontal: 16 },
-  loadingText: { color: colors.muted, fontSize: 12 },
+  loadingText: { color: palette.muted, fontSize: 12 },
 });

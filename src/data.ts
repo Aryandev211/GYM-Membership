@@ -20,7 +20,7 @@ export type MembershipPlan = {
   price: string;
   period: string;
   members: number;
-  icon: "fitness-outline" | "barbell-outline" | "flash-outline";
+  icon: "dumbbell" | "weight-lifter" | "flash-outline";
   featured?: boolean;
   features: string[];
 };

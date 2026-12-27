@@ -117,8 +117,8 @@ export async function getPlans(): Promise<MembershipPlan[]> {
     icon: plan.name.toLowerCase().includes("access")
       ? "flash-outline"
       : plan.name.toLowerCase().includes("performance")
-        ? "barbell-outline"
-        : "fitness-outline",
+        ? "weight-lifter"
+        : "dumbbell",
     featured: plan.featured,
     features: plan.features,
   }));

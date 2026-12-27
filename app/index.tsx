@@ -1,14 +1,16 @@
 import { Redirect } from "expo-router";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { View } from "react-native";
+import { ActivityIndicator } from "react-native-paper";
 import { useAuth } from "../src/auth";
-import { colors } from "../src/theme";
+import { useAppTheme } from "../src/theme-context";
 
 export default function IndexScreen() {
   const { session, isAdmin, loading } = useAuth();
+  const { colors } = useAppTheme();
 
   if (loading) {
     return (
-      <View style={styles.loading}>
+      <View style={{ flex: 1, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
         <ActivityIndicator color={colors.accent} />
       </View>
     );
@@ -16,7 +18,3 @@ export default function IndexScreen() {
 
   return <Redirect href={session && isAdmin ? "/(tabs)" : "/login"} />;
 }
-
-const styles = StyleSheet.create({
-  loading: { flex: 1, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" },
-});

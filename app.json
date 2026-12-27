@@ -5,11 +5,11 @@
     "scheme": "pulseclub",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "dark",
+    "userInterfaceStyle": "automatic",
     "android": {
       "package": "com.pulseclub.app",
       "adaptiveIcon": {
-        "backgroundColor": "#0b100d"
+        "backgroundColor": "#FEF7FF"
       }
     },
     "plugins": [
