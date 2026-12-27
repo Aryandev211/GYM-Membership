@@ -5,8 +5,8 @@ import { Roboto_500Medium } from "@expo-google-fonts/roboto/500Medium";
 import { Roboto_700Bold } from "@expo-google-fonts/roboto/700Bold";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFonts } from "expo-font";
-import { ActivityIndicator, View } from "react-native";
-import { PaperProvider } from "react-native-paper";
+import { View } from "react-native";
+import { ActivityIndicator, PaperProvider } from "react-native-paper";
 import { AuthProvider } from "../src/auth";
 import { ThemeProvider, useAppTheme } from "../src/theme-context";
 
@@ -31,8 +31,15 @@ function ThemedNavigation() {
   if (fontError) throw fontError;
   if (!fontsLoaded) {
     return (
-      <View style={{ flex: 1, backgroundColor: colors.background, alignItems: "center", justifyContent: "center" }}>
-        <ActivityIndicator color={colors.primary} />
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: colors.background,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <ActivityIndicator color={colors.primary} size="large" />
       </View>
     );
   }
@@ -41,7 +48,9 @@ function ThemedNavigation() {
     <PaperProvider
       theme={paperTheme}
       settings={{
-        icon: ({ name, size, color }) => <MaterialCommunityIcons name={name} size={size} color={color} />,
+        icon: ({ name, size, color }) => (
+          <MaterialCommunityIcons name={name} size={size} color={color} />
+        ),
       }}
     >
       <StatusBar style={mode === "dark" ? "light" : "dark"} />
@@ -49,7 +58,7 @@ function ThemedNavigation() {
         screenOptions={{
           headerShown: false,
           animation: "fade_from_bottom",
-          animationDuration: 260,
+          animationDuration: 250,
           contentStyle: { backgroundColor: colors.background },
         }}
       >

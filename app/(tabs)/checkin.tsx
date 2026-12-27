@@ -3,10 +3,27 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ActivityIndicator, Button, Text } from "react-native-paper";
-import { Avatar, MemberRow, PageHeader, Panel, SearchField, SectionHeading, StatusBadge } from "../../src/components";
+import {
+  ActivityIndicator,
+  Button,
+  ProgressBar,
+  Snackbar,
+  Text,
+} from "react-native-paper";
 import { createCheckIn, getCheckInsSince, getMembers } from "../../src/backend";
+import {
+  Avatar,
+  EmptyState,
+  MemberRow,
+  PageHeader,
+  Panel,
+  SearchField,
+  SectionHeading,
+  StatusBadge,
+  useResponsiveLayout,
+} from "../../src/components";
 import { Member } from "../../src/data";
+import { MotionFadeSlide, MotionPulseDot, motionDuration } from "../../src/motion";
 import { createCommonStyles, Palette, radius } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
@@ -14,6 +31,8 @@ export default function CheckInScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
+  const { isDesktop, isWide } = useResponsiveLayout();
+
   const [query, setQuery] = useState("");
   const [members, setMembers] = useState<Member[]>([]);
   const [checkedIn, setCheckedIn] = useState<string[]>([]);
@@ -21,6 +40,7 @@ export default function CheckInScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [savingMemberId, setSavingMemberId] = useState<string | null>(null);
+  const [snackbar, setSnackbar] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -42,25 +62,40 @@ export default function CheckInScreen() {
     }
   }, []);
 
-  useFocusEffect(useCallback(() => {
-    void refresh();
-  }, [refresh]));
+  useFocusEffect(
+    useCallback(() => {
+      void refresh();
+    }, [refresh]),
+  );
+
+  const eligibleMembers = useMemo(
+    () => members.filter((member) => member.status !== "Expired"),
+    [members],
+  );
 
   const availableMembers = useMemo(
     () =>
-      members.filter(
-        (member) =>
-          member.status !== "Expired" &&
-          `${member.name} ${member.plan}`.toLowerCase().includes(query.trim().toLowerCase()),
+      eligibleMembers.filter((member) =>
+        `${member.name} ${member.plan}`.toLowerCase().includes(query.trim().toLowerCase()),
       ),
-    [query],
+    [eligibleMembers, query],
   );
 
-  const checkIn = async (id: string) => {
-    setSavingMemberId(id);
+  const checkedInMembers = useMemo(
+    () => members.filter((member) => checkedIn.includes(member.id)),
+    [members, checkedIn],
+  );
+
+  const attendanceRatio = eligibleMembers.length
+    ? Math.min(1, checkedIn.length / eligibleMembers.length)
+    : 0;
+
+  const handleCheckIn = async (member: Member) => {
+    setSavingMemberId(member.id);
     setError(null);
     try {
-      await createCheckIn(id);
+      await createCheckIn(member.id);
+      setSnackbar(`${member.name} checked in.`);
       await refresh();
     } catch (checkInError) {
       setError(checkInError instanceof Error ? checkInError.message : "Could not check in this member.");
@@ -70,104 +105,394 @@ export default function CheckInScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
-    <ScrollView contentContainerStyle={commonStyles.page} showsVerticalScrollIndicator={false}>
-      <PageHeader eyebrow="WELCOME IN" title="Check-in" subtitle="Find a member and get them moving." />
+    <SafeAreaView style={styles.screen} edges={["top"]}>
+      <ScrollView
+        contentContainerStyle={[commonStyles.page, isWide && commonStyles.pageWide]}
+        showsVerticalScrollIndicator={false}
+      >
+        <PageHeader
+          eyebrow="Attendance"
+          title="Check-in"
+          subtitle="Record daily member visits and view who is in today."
+        />
 
-      <Panel style={styles.counterCard}>
-        <View style={styles.counterIcon}><MaterialCommunityIcons name="account-group" size={21} color={colors.primary} /></View>
-        <View style={styles.counterCopy}>
-          <Text style={styles.counterNumber}>{checkInCount}</Text>
-          <Text style={styles.counterLabel}>CHECK-INS TODAY</Text>
-        </View>
-        <View style={styles.livePill}><View style={styles.liveDot} /><Text style={styles.liveText}>OPEN</Text></View>
-      </Panel>
-
-      <Panel style={styles.scannerCard}>
-        <Text style={styles.scannerEyebrow}>FAST ENTRY</Text>
-        <View style={styles.scannerIcon}><MaterialCommunityIcons name="qrcode-scan" size={29} color={colors.primary} /></View>
-        <Text style={styles.scannerTitle}>Scan a membership pass</Text>
-        <Text style={styles.scannerSubtitle}>Check a member in with their personal QR code.</Text>
-        <Button icon="qrcode-scan" mode="contained" disabled>
-          QR scanning unavailable
-        </Button>
-      </Panel>
-
-      <View style={commonStyles.section}>
-        <SectionHeading title="Manual check-in" />
-        <SearchField value={query} onChangeText={setQuery} placeholder="Search by member name" />
-        {error ? <Text style={styles.errorText}>{error}</Text> : null}
-        <View style={styles.memberList}>
-          {loading ? <ActivityIndicator color={colors.accent} style={styles.loading} /> : null}
-          {!loading && !error && !availableMembers.length ? <Text style={styles.emptyCopy}>No eligible members found.</Text> : null}
-          {!loading && availableMembers.map((member) => {
-            const isCheckedIn = checkedIn.includes(member.id);
-            return (
-              <Panel key={member.id} style={styles.memberCard}>
-                <MemberRow member={member} trailing={<StatusBadge status={member.status} />} />
-                <View style={styles.checkinFooter}>
-                  <Text style={styles.planText}>{member.plan} plan</Text>
-                  <Button
-                    disabled={isCheckedIn || savingMemberId === member.id}
-                    onPress={() => void checkIn(member.id)}
-                    mode={isCheckedIn ? "contained-tonal" : "contained"}
-                    loading={savingMemberId === member.id}
-                  >
-                    {isCheckedIn ? "Checked in" : "Check in"}
-                  </Button>
-                </View>
-              </Panel>
-            );
-          })}
-        </View>
-      </View>
-
-      <View style={commonStyles.section}>
-        <SectionHeading title="Checked in today" action={`${checkedIn.length} members`} />
-        <Panel style={styles.currentPanel}>
-          {!checkedIn.length ? <Text style={styles.emptyCopy}>No member check-ins recorded today.</Text> : null}
-          {members.filter((member) => checkedIn.includes(member.id)).map((member) => (
-            <View key={member.id} style={styles.currentRow}>
-              <Avatar initials={member.initials} color={member.color} size={38} />
-              <View style={styles.currentInfo}>
-                <Text style={styles.currentName}>{member.name}</Text>
-                <Text style={styles.currentTime}>{member.lastVisit}</Text>
+        {/* Today Summary Strip */}
+        <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={10}>
+        <Panel style={styles.summaryCard}>
+          <View style={styles.summaryTop}>
+            <View style={styles.summaryLeft}>
+              <View style={styles.summaryIcon}>
+                <MaterialCommunityIcons
+                  name="calendar-check-outline"
+                  size={22}
+                  color={colors.onPrimaryContainer}
+                />
               </View>
-              <MaterialCommunityIcons name="check-circle" size={20} color={colors.primary} />
+              <View>
+                <Text variant="headlineMedium" style={styles.summaryNumber}>
+                  {checkInCount}
+                </Text>
+                <Text variant="bodySmall" style={styles.summaryLabel}>
+                  Check-ins recorded today
+                </Text>
+              </View>
             </View>
-          ))}
+            <View style={styles.openPill}>
+              <MotionPulseDot color={colors.success} size={7} />
+              <Text variant="labelSmall" style={styles.openText}>
+                Open
+              </Text>
+            </View>
+          </View>
+
+          <View style={styles.progressBlock}>
+            <View style={styles.progressHeader}>
+              <Text variant="labelMedium" style={styles.progressLabel}>
+                Eligible members checked in
+              </Text>
+              <Text variant="labelMedium" style={styles.progressValue}>
+                {checkedIn.length} / {eligibleMembers.length}
+              </Text>
+            </View>
+            <ProgressBar
+              progress={attendanceRatio}
+              color={colors.primary}
+              style={styles.progressBar}
+            />
+          </View>
         </Panel>
-      </View>
-    </ScrollView>
+        </MotionFadeSlide>
+
+        {error ? (
+          <View style={styles.errorBanner}>
+            <MaterialCommunityIcons
+              name="alert-circle-outline"
+              size={18}
+              color={colors.onErrorContainer}
+            />
+            <Text variant="bodySmall" style={styles.errorText}>
+              {error}
+            </Text>
+          </View>
+        ) : null}
+
+        {/* Responsive Main Layout */}
+        <MotionFadeSlide delay={100} duration={motionDuration.medium3} offset={12}>
+        <View style={[styles.mainGrid, isDesktop && styles.mainGridDesktop]}>
+          {/* Left Column: Manual Check-in + QR info */}
+          <View style={[styles.leftCol, isDesktop && styles.leftColDesktop]}>
+            <View style={commonStyles.section}>
+              <SectionHeading title="Manual check-in" />
+              <SearchField
+                value={query}
+                onChangeText={setQuery}
+                placeholder="Search eligible members"
+              />
+
+              {loading ? (
+                <Panel style={styles.statePanel}>
+                  <ActivityIndicator color={colors.primary} size="large" />
+                </Panel>
+              ) : !availableMembers.length ? (
+                <Panel style={styles.statePanel}>
+                  <EmptyState
+                    icon="account-search-outline"
+                    title="No eligible members found"
+                    description={
+                      query.trim()
+                        ? "No active or due-soon members match your search."
+                        : "Add an active member to start recording check-ins."
+                    }
+                  />
+                </Panel>
+              ) : (
+                <View style={styles.memberList}>
+                  {availableMembers.map((member) => {
+                    const isCheckedIn = checkedIn.includes(member.id);
+                    return (
+                      <Panel key={member.id} style={styles.memberCard}>
+                        <MemberRow
+                          member={member}
+                          noBorder
+                          trailing={<StatusBadge status={member.status} />}
+                        />
+                        <View style={styles.checkinFooter}>
+                          <Text variant="bodySmall" style={styles.planText}>
+                            {member.plan} plan
+                          </Text>
+                          <Button
+                            mode={isCheckedIn ? "contained-tonal" : "contained"}
+                            icon={isCheckedIn ? "check" : "login"}
+                            disabled={isCheckedIn || savingMemberId === member.id}
+                            loading={savingMemberId === member.id}
+                            onPress={() => void handleCheckIn(member)}
+                          >
+                            {isCheckedIn ? "Checked in" : "Check in"}
+                          </Button>
+                        </View>
+                      </Panel>
+                    );
+                  })}
+                </View>
+              )}
+            </View>
+          </View>
+
+          {/* Right Column: Checked in today + QR unavailable notice */}
+          <View style={[styles.rightCol, isDesktop && styles.rightColDesktop]}>
+            <View style={commonStyles.section}>
+              <SectionHeading
+                title="Checked in today"
+                action={`${checkedInMembers.length} total`}
+              />
+              <Panel style={styles.todayPanel}>
+                {!checkedInMembers.length ? (
+                  <EmptyState
+                    icon="clock-outline"
+                    title="No visits yet today"
+                    description="Members you check in will appear here."
+                  />
+                ) : (
+                  checkedInMembers.map((member, index) => (
+                    <View
+                      key={member.id}
+                      style={[
+                        styles.currentRow,
+                        index === checkedInMembers.length - 1 && styles.currentRowLast,
+                      ]}
+                    >
+                      <Avatar initials={member.initials} color={member.color} size={38} />
+                      <View style={styles.currentInfo}>
+                        <Text variant="titleSmall" numberOfLines={1} style={styles.currentName}>
+                          {member.name}
+                        </Text>
+                        <Text variant="bodySmall" numberOfLines={1} style={styles.currentMeta}>
+                          {member.plan} · {member.lastVisit}
+                        </Text>
+                      </View>
+                      <MaterialCommunityIcons
+                        name="check-circle"
+                        size={20}
+                        color={colors.success}
+                      />
+                    </View>
+                  ))
+                )}
+              </Panel>
+            </View>
+
+            <Panel tonal style={styles.qrNotice}>
+              <View style={styles.qrIcon}>
+                <MaterialCommunityIcons
+                  name="qrcode-scan"
+                  size={22}
+                  color={colors.onSecondaryContainer}
+                />
+              </View>
+              <View style={styles.qrCopy}>
+                <Text variant="titleSmall" style={styles.qrTitle}>
+                  QR pass scanning
+                </Text>
+                <Text variant="bodySmall" style={styles.qrSubtitle}>
+                  Camera QR scanning is not configured in this workspace. Use manual check-in above.
+                </Text>
+              </View>
+            </Panel>
+          </View>
+        </View>
+        </MotionFadeSlide>
+      </ScrollView>
+
+      <Snackbar
+        visible={Boolean(snackbar)}
+        onDismiss={() => setSnackbar(null)}
+        duration={3000}
+        action={{ label: "OK", onPress: () => setSnackbar(null) }}
+      >
+        {snackbar}
+      </Snackbar>
     </SafeAreaView>
   );
 }
 
-const createStyles = (palette: Palette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: palette.background },
-  counterCard: { flexDirection: "row", alignItems: "center", gap: 14, paddingVertical: 15, borderRadius: 23 },
-  counterIcon: { width: 46, height: 46, borderRadius: 16, backgroundColor: palette.primaryContainer, borderColor: palette.outlineVariant, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center" },
-  counterCopy: { flex: 1, gap: 3 },
-  counterNumber: { color: palette.text, fontSize: 25, fontWeight: "600", letterSpacing: -0.6 },
-  counterLabel: { color: palette.muted, fontSize: 10, fontWeight: "600", letterSpacing: 0.5 },
-  livePill: { flexDirection: "row", alignItems: "center", gap: 6, paddingHorizontal: 10, paddingVertical: 7, borderRadius: radius.pill, backgroundColor: palette.primaryContainer },
-  liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: palette.primary },
-  liveText: { color: palette.onPrimaryContainer, fontSize: 9, fontWeight: "600", letterSpacing: 0.5 },
-  scannerCard: { alignItems: "center", paddingHorizontal: 24, paddingVertical: 24, gap: 11, borderRadius: 25 },
-  scannerEyebrow: { alignSelf: "stretch", color: palette.muted, fontSize: 10, fontWeight: "600", letterSpacing: 0.5 },
-  scannerIcon: { width: 66, height: 66, borderRadius: 22, backgroundColor: palette.secondaryContainer, borderColor: palette.outlineVariant, borderWidth: StyleSheet.hairlineWidth, alignItems: "center", justifyContent: "center", marginVertical: 3 },
-  scannerTitle: { color: palette.text, fontSize: 19, fontWeight: "600", marginTop: 2 },
-  scannerSubtitle: { color: palette.muted, fontSize: 12, textAlign: "center", lineHeight: 18, maxWidth: 260 },
-  memberList: { gap: 10 },
-  memberCard: { padding: 15, borderRadius: 24 },
-  checkinFooter: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", paddingTop: 11, borderTopColor: palette.outlineVariant, borderTopWidth: StyleSheet.hairlineWidth },
-  planText: { color: palette.muted, fontSize: 11 },
-  currentPanel: { paddingHorizontal: 14, paddingVertical: 2 },
-  currentRow: { flexDirection: "row", alignItems: "center", gap: 11, paddingVertical: 11, borderBottomColor: palette.outlineVariant, borderBottomWidth: StyleSheet.hairlineWidth },
-  currentInfo: { flex: 1, gap: 4 },
-  currentName: { color: palette.text, fontSize: 13, fontWeight: "600" },
-  currentTime: { color: palette.muted, fontSize: 10 },
-  loading: { paddingVertical: 24 },
-  emptyCopy: { color: palette.muted, fontSize: 12, textAlign: "center", paddingVertical: 14 },
-  errorText: { color: palette.error, fontSize: 12, lineHeight: 18 },
-});
+const createStyles = (palette: Palette) =>
+  StyleSheet.create({
+    screen: {
+      flex: 1,
+      backgroundColor: palette.background,
+    },
+    summaryCard: {
+      padding: 20,
+      gap: 18,
+    },
+    summaryTop: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      gap: 12,
+    },
+    summaryLeft: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 14,
+    },
+    summaryIcon: {
+      width: 48,
+      height: 48,
+      borderRadius: 14,
+      backgroundColor: palette.primaryContainer,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    summaryNumber: {
+      color: palette.onSurface,
+      fontVariant: ["tabular-nums"],
+    },
+    summaryLabel: {
+      color: palette.onSurfaceVariant,
+    },
+    openPill: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 6,
+      paddingHorizontal: 12,
+      paddingVertical: 6,
+      borderRadius: radius.pill,
+      backgroundColor: palette.successContainer,
+    },
+    openDot: {
+      width: 7,
+      height: 7,
+      borderRadius: 4,
+      backgroundColor: palette.success,
+    },
+    openText: {
+      color: palette.onSuccessContainer,
+    },
+    progressBlock: {
+      gap: 8,
+    },
+    progressHeader: {
+      flexDirection: "row",
+      justifyContent: "space-between",
+      alignItems: "center",
+    },
+    progressLabel: {
+      color: palette.onSurfaceVariant,
+    },
+    progressValue: {
+      color: palette.onSurface,
+      fontVariant: ["tabular-nums"],
+    },
+    progressBar: {
+      height: 8,
+      borderRadius: 4,
+      backgroundColor: palette.surfaceContainerHighest,
+    },
+    errorBanner: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      padding: 12,
+      borderRadius: radius.control,
+      backgroundColor: palette.errorContainer,
+    },
+    errorText: {
+      flex: 1,
+      color: palette.onErrorContainer,
+    },
+    mainGrid: {
+      gap: 20,
+    },
+    mainGridDesktop: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 20,
+    },
+    leftCol: {
+      gap: 16,
+    },
+    leftColDesktop: {
+      flex: 1.4,
+    },
+    rightCol: {
+      gap: 16,
+    },
+    rightColDesktop: {
+      flex: 1,
+    },
+    statePanel: {
+      paddingVertical: 28,
+      alignItems: "center",
+    },
+    memberList: {
+      gap: 10,
+    },
+    memberCard: {
+      paddingHorizontal: 16,
+      paddingTop: 4,
+      paddingBottom: 12,
+    },
+    checkinFooter: {
+      flexDirection: "row",
+      alignItems: "center",
+      justifyContent: "space-between",
+      paddingTop: 10,
+      borderTopColor: palette.outlineVariant,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    planText: {
+      color: palette.onSurfaceVariant,
+    },
+    todayPanel: {
+      paddingHorizontal: 16,
+      paddingVertical: 4,
+    },
+    currentRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      paddingVertical: 12,
+      borderBottomColor: palette.outlineVariant,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+    },
+    currentRowLast: {
+      borderBottomWidth: 0,
+    },
+    currentInfo: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    currentName: {
+      color: palette.onSurface,
+    },
+    currentMeta: {
+      color: palette.onSurfaceVariant,
+    },
+    qrNotice: {
+      flexDirection: "row",
+      alignItems: "flex-start",
+      gap: 12,
+      padding: 16,
+    },
+    qrIcon: {
+      width: 40,
+      height: 40,
+      borderRadius: 12,
+      backgroundColor: palette.secondaryContainer,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    qrCopy: {
+      flex: 1,
+      gap: 3,
+    },
+    qrTitle: {
+      color: palette.onSurface,
+    },
+    qrSubtitle: {
+      color: palette.onSurfaceVariant,
+      lineHeight: 19,
+    },
+  });

@@ -9,7 +9,7 @@
     "android": {
       "package": "com.pulseclub.app",
       "adaptiveIcon": {
-        "backgroundColor": "#FEF7FF"
+        "backgroundColor": "#F8F9FC"
       }
     },
     "plugins": [
