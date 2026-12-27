@@ -21,6 +21,16 @@
       "expo-router",
       "expo-font",
       "expo-status-bar"
-    ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "fcd89c7a-5897-4b3b-bb83-c7872a7b0cb6"
+      }
+    }
   }
 }
