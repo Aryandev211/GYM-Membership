@@ -415,7 +415,7 @@ export const createCommonStyles = (palette: Palette) =>
       alignSelf: "center",
       paddingHorizontal: 16,
       paddingTop: 12,
-      paddingBottom: 96,
+      paddingBottom: 112,
       gap: 20,
     },
     pageWide: {

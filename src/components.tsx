@@ -593,40 +593,42 @@ export function MobileBottomBar() {
   if (!isMobile) return null;
 
   return (
-    <SafeAreaView style={styles.bottomBarSafe} edges={["bottom"]}>
-      <View style={styles.bottomBar}>
-        {navigationItems.map((item) => {
-          const active = isRouteActive(pathname, item.segment);
-          return (
-            <Pressable
-              key={item.segment}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-              accessibilityLabel={item.label}
-              onPress={() => router.replace(item.href)}
-              style={styles.bottomTab}
-            >
-              <MotionActivePill
-                active={active}
-                backgroundColor={colors.secondaryContainer}
-                style={styles.bottomPill}
+    <SafeAreaView pointerEvents="box-none" style={styles.bottomBarSafe} edges={["bottom"]}>
+      <View style={styles.bottomBarFloatWrap}>
+        <View style={styles.bottomBar}>
+          {navigationItems.map((item) => {
+            const active = isRouteActive(pathname, item.segment);
+            return (
+              <Pressable
+                key={item.segment}
+                accessibilityRole="tab"
+                accessibilityState={{ selected: active }}
+                accessibilityLabel={item.label}
+                onPress={() => router.replace(item.href)}
+                style={styles.bottomTab}
               >
-                <MaterialCommunityIcons
-                  name={active ? item.activeIcon : item.icon}
-                  size={22}
-                  color={active ? colors.onSecondaryContainer : colors.onSurfaceVariant}
-                />
-              </MotionActivePill>
-              <Text
-                variant="labelSmall"
-                numberOfLines={1}
-                style={[styles.bottomLabel, active && styles.bottomLabelActive]}
-              >
-                {item.label}
-              </Text>
-            </Pressable>
-          );
-        })}
+                <MotionActivePill
+                  active={active}
+                  backgroundColor={colors.secondaryContainer}
+                  style={styles.bottomPill}
+                >
+                  <MaterialCommunityIcons
+                    name={active ? item.activeIcon : item.icon}
+                    size={22}
+                    color={active ? colors.onSecondaryContainer : colors.onSurfaceVariant}
+                  />
+                </MotionActivePill>
+                <Text
+                  variant="labelSmall"
+                  numberOfLines={1}
+                  style={[styles.bottomLabel, active && styles.bottomLabelActive]}
+                >
+                  {item.label}
+                </Text>
+              </Pressable>
+            );
+          })}
+        </View>
       </View>
     </SafeAreaView>
   );
@@ -1192,19 +1194,30 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "center",
       gap: 4,
     },
-    // Mobile Bottom Navigation Bar (M3)
+    // Mobile Floating Bottom Navigation Bar (M3)
     bottomBarSafe: {
-      backgroundColor: withAlpha(palette.surfaceContainer, mode === "dark" ? 0.88 : 0.9),
-      borderTopWidth: StyleSheet.hairlineWidth,
-      borderTopColor: palette.outlineVariant,
-      ...webBackdropBlur(18),
+      position: "absolute",
+      left: 0,
+      right: 0,
+      bottom: 0,
+      backgroundColor: "transparent",
+    },
+    bottomBarFloatWrap: {
+      paddingHorizontal: 16,
+      paddingBottom: 12,
     },
     bottomBar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-around",
-      height: 72,
-      paddingHorizontal: 8,
+      height: 68,
+      paddingHorizontal: 10,
+      borderRadius: radius.pill,
+      backgroundColor: withAlpha(palette.surfaceContainer, mode === "dark" ? 0.86 : 0.88),
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: withAlpha(palette.outlineVariant, mode === "dark" ? 0.75 : 0.85),
+      ...m3Elevation(mode, 3),
+      ...webBackdropBlur(20),
     },
     bottomTab: {
       flex: 1,

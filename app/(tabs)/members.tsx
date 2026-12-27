@@ -573,7 +573,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     fab: {
       position: "absolute",
       right: 16,
-      bottom: 16,
+      bottom: 94,
       backgroundColor: palette.primaryContainer,
       borderRadius: radius.medium,
       ...m3Elevation(mode, 2),
