@@ -9,13 +9,19 @@ import {
   Chip,
   DataTable,
   Dialog,
-  FAB,
   Portal,
   Snackbar,
   Text,
   TextInput,
 } from "react-native-paper";
-import { createMember, getMembers, getPlans } from "../../src/backend";
+import {
+  createMember,
+  deleteMember,
+  getMembers,
+  getPlans,
+  renewMembership,
+  updateMember,
+} from "../../src/backend";
 import {
   Avatar,
   EmptyState,
@@ -48,12 +54,17 @@ export default function MembersScreen() {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
 
+  const [showManageDialog, setShowManageDialog] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [managedMember, setManagedMember] = useState<Member | null>(null);
+  const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
+  const [editingMemberId, setEditingMemberId] = useState<string | null>(null);
   const [memberName, setMemberName] = useState("");
   const [memberEmail, setMemberEmail] = useState("");
   const [selectedPlanId, setSelectedPlanId] = useState("");
   const [saving, setSaving] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
+  const [operationError, setOperationError] = useState<string | null>(null);
   const [snackbar, setSnackbar] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
@@ -96,8 +107,21 @@ export default function MembersScreen() {
   );
 
   const openAddDialog = () => {
+    setEditingMemberId(null);
+    setMemberName("");
+    setMemberEmail("");
+    setSelectedPlanId(plans[0]?.id ?? "");
     setFormError(null);
-    if (!selectedPlanId && plans.length) setSelectedPlanId(plans[0].id);
+    setShowAddModal(true);
+  };
+
+  const openEditDialog = (member: Member) => {
+    setManagedMember(null);
+    setEditingMemberId(member.id);
+    setMemberName(member.name);
+    setMemberEmail(member.email);
+    setSelectedPlanId(member.planId);
+    setFormError(null);
     setShowAddModal(true);
   };
 
@@ -114,16 +138,58 @@ export default function MembersScreen() {
 
     setSaving(true);
     try {
-      const addedName = memberName.trim();
-      await createMember({ name: addedName, email: memberEmail, planId: selectedPlanId });
+      const savedName = memberName.trim();
+      const memberInput = { name: savedName, email: memberEmail, planId: selectedPlanId };
+      if (editingMemberId) {
+        await updateMember(editingMemberId, memberInput);
+      } else {
+        await createMember(memberInput);
+      }
       setShowAddModal(false);
-      setMemberName("");
-      setMemberEmail("");
-      setSelectedPlanId("");
-      setSnackbar(`${addedName} added to members.`);
+      setEditingMemberId(null);
+      setSnackbar(editingMemberId ? `${savedName} updated.` : `${savedName} added to members.`);
       await refresh();
     } catch (error) {
       setFormError(error instanceof Error ? error.message : "Could not save this member.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const openMemberActions = (member: Member) => {
+    setShowManageDialog(false);
+    setManagedMember(member);
+    setOperationError(null);
+  };
+
+  const renewSelectedMember = async () => {
+    if (!managedMember) return;
+    setSaving(true);
+    setOperationError(null);
+    try {
+      await renewMembership(managedMember.id);
+      setSnackbar(`${managedMember.name}'s membership renewed for 30 days.`);
+      setManagedMember(null);
+      await refresh();
+    } catch (error) {
+      setOperationError(error instanceof Error ? error.message : "Could not renew this membership.");
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const removeSelectedMember = async () => {
+    if (!managedMember) return;
+    setSaving(true);
+    setOperationError(null);
+    try {
+      await deleteMember(managedMember.id);
+      setSnackbar(`${managedMember.name} removed.`);
+      setShowDeleteConfirm(false);
+      setManagedMember(null);
+      await refresh();
+    } catch (error) {
+      setOperationError(error instanceof Error ? error.message : "Could not remove this member.");
     } finally {
       setSaving(false);
     }
@@ -140,17 +206,15 @@ export default function MembersScreen() {
           title="Members"
           subtitle={`${members.length} ${members.length === 1 ? "member" : "members"} enrolled in Pulse Club.`}
           action={
-            !isMobile ? (
-              <Button
-                accessibilityLabel="Add member"
-                icon="plus"
-                mode="contained"
-                onPress={openAddDialog}
-                style={styles.addBtn}
-              >
-                Add member
-              </Button>
-            ) : undefined
+            <Button
+              accessibilityLabel="Manage members"
+              icon="account-cog-outline"
+              mode="contained"
+              onPress={() => setShowManageDialog(true)}
+              style={styles.addBtn}
+            >
+              {isMobile ? "Manage" : "Manage members"}
+            </Button>
           }
         />
 
@@ -216,16 +280,16 @@ export default function MembersScreen() {
               description={
                 members.length
                   ? "Try clearing your search or choosing a different status filter."
-                  : "Add your first member to start tracking memberships and attendance."
+                  : "Open member management to add your first member or manage the directory."
               }
-              actionLabel={members.length ? "Clear filters" : "Add member"}
+              actionLabel={members.length ? "Clear filters" : "Manage members"}
               onAction={
                 members.length
                   ? () => {
                       setQuery("");
                       setFilter("All");
                     }
-                  : openAddDialog
+                  : () => setShowManageDialog(true)
               }
             />
           </Panel>
@@ -335,24 +399,163 @@ export default function MembersScreen() {
         </View>
       </ScrollView>
 
-      {isMobile ? (
-        <FAB
-          icon="plus"
-          label="Add member"
-          onPress={openAddDialog}
-          style={styles.fab}
-          color={colors.onPrimaryContainer}
-        />
-      ) : null}
-
       <Portal>
         <Dialog
-          visible={showAddModal}
-          onDismiss={() => setShowAddModal(false)}
+          visible={showManageDialog}
+          onDismiss={() => setShowManageDialog(false)}
           style={styles.dialog}
         >
-          <Dialog.Icon icon="account-plus-outline" />
-          <Dialog.Title style={styles.dialogTitle}>Add a member</Dialog.Title>
+          <Dialog.Icon icon="account-cog-outline" />
+          <Dialog.Title style={styles.dialogTitle}>Manage members</Dialog.Title>
+          <Dialog.Content style={styles.manageContent}>
+            <Button
+              icon="account-plus-outline"
+              mode="contained"
+              onPress={() => {
+                setShowManageDialog(false);
+                openAddDialog();
+              }}
+            >
+              Add member
+            </Button>
+            {members.length ? (
+              <ScrollView
+                style={styles.manageList}
+                showsVerticalScrollIndicator={false}
+              >
+                {members.map((member) => (
+                  <View key={member.id} style={styles.manageMemberRow}>
+                    <Avatar initials={member.initials} color={member.color} size={40} />
+                    <View style={styles.manageMemberCopy}>
+                      <Text variant="titleSmall" numberOfLines={1} style={styles.memberName}>
+                        {member.name}
+                      </Text>
+                      <Text variant="bodySmall" numberOfLines={1} style={styles.memberEmail}>
+                        {member.email}
+                      </Text>
+                      <Text variant="labelSmall" numberOfLines={1} style={styles.manageMemberMeta}>
+                        {member.plan} · {member.status}
+                      </Text>
+                    </View>
+                    <Button
+                      compact
+                      mode="outlined"
+                      onPress={() => openMemberActions(member)}
+                    >
+                      Manage
+                    </Button>
+                  </View>
+                ))}
+              </ScrollView>
+            ) : (
+              <Text variant="bodyMedium" style={styles.manageEmptyText}>
+                No members yet. Add a member to get started.
+              </Text>
+            )}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setShowManageDialog(false)}>Done</Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog
+          visible={Boolean(managedMember) && !showDeleteConfirm}
+          onDismiss={() => setManagedMember(null)}
+          style={styles.dialog}
+        >
+          <Dialog.Icon icon="account-cog-outline" />
+          <Dialog.Title style={styles.dialogTitle}>
+            {managedMember?.name ?? "Manage member"}
+          </Dialog.Title>
+          <Dialog.Content style={styles.manageActions}>
+            <Text variant="bodyMedium" style={styles.manageMemberMeta}>
+              {managedMember ? `${managedMember.email} · ${managedMember.plan}` : ""}
+            </Text>
+            {operationError ? (
+              <Text variant="bodySmall" style={styles.operationError}>
+                {operationError}
+              </Text>
+            ) : null}
+            <Button
+              icon="account-edit-outline"
+              mode="outlined"
+              disabled={saving}
+              onPress={() => {
+                if (managedMember) openEditDialog(managedMember);
+              }}
+            >
+              Update details
+            </Button>
+            <Button
+              icon="calendar-refresh"
+              mode="outlined"
+              disabled={saving}
+              loading={saving}
+              onPress={() => void renewSelectedMember()}
+            >
+              Renew for 30 days
+            </Button>
+            <Button
+              icon="delete-outline"
+              mode="outlined"
+              textColor={colors.error}
+              disabled={saving}
+              onPress={() => {
+                setOperationError(null);
+                setShowDeleteConfirm(true);
+              }}
+            >
+              Remove member
+            </Button>
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button onPress={() => setManagedMember(null)}>Done</Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog
+          visible={showDeleteConfirm}
+          onDismiss={() => setShowDeleteConfirm(false)}
+          style={styles.dialog}
+        >
+          <Dialog.Title>Remove member?</Dialog.Title>
+          <Dialog.Content style={styles.dialogContent}>
+            <Text variant="bodyMedium" style={styles.manageMemberMeta}>
+              Remove {managedMember?.name ?? "this member"} and permanently delete their check-in history?
+            </Text>
+            {operationError ? (
+              <Text variant="bodySmall" style={styles.operationError}>
+                {operationError}
+              </Text>
+            ) : null}
+          </Dialog.Content>
+          <Dialog.Actions>
+            <Button disabled={saving} onPress={() => setShowDeleteConfirm(false)}>
+              Cancel
+            </Button>
+            <Button
+              textColor={colors.error}
+              disabled={saving}
+              loading={saving}
+              onPress={() => void removeSelectedMember()}
+            >
+              Remove
+            </Button>
+          </Dialog.Actions>
+        </Dialog>
+
+        <Dialog
+          visible={showAddModal}
+          onDismiss={() => {
+            setShowAddModal(false);
+            setEditingMemberId(null);
+          }}
+          style={styles.dialog}
+        >
+          <Dialog.Icon icon={editingMemberId ? "account-edit-outline" : "account-plus-outline"} />
+          <Dialog.Title style={styles.dialogTitle}>
+            {editingMemberId ? "Update member" : "Add a member"}
+          </Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <TextInput
               label="Full name"
@@ -414,14 +617,21 @@ export default function MembersScreen() {
             ) : null}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setShowAddModal(false)}>Cancel</Button>
+            <Button
+              onPress={() => {
+                setShowAddModal(false);
+                setEditingMemberId(null);
+              }}
+            >
+              Cancel
+            </Button>
             <Button
               mode="contained"
               disabled={saving || !plans.length}
               loading={saving}
               onPress={() => void saveMember()}
             >
-              Save member
+              {editingMemberId ? "Save changes" : "Save member"}
             </Button>
           </Dialog.Actions>
         </Dialog>
@@ -570,14 +780,6 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       color: palette.onSurfaceVariant,
       flex: 1,
     },
-    fab: {
-      position: "absolute",
-      right: 16,
-      bottom: 94,
-      backgroundColor: palette.primaryContainer,
-      borderRadius: radius.medium,
-      ...m3Elevation(mode, 2),
-    },
     dialog: {
       width: "92%",
       maxWidth: 480,
@@ -594,6 +796,38 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     dialogContent: {
       gap: 14,
+    },
+    manageContent: {
+      gap: 12,
+    },
+    manageList: {
+      maxHeight: 420,
+    },
+    manageMemberRow: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 10,
+      paddingVertical: 10,
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: palette.outlineVariant,
+    },
+    manageMemberCopy: {
+      flex: 1,
+      minWidth: 0,
+      gap: 2,
+    },
+    manageMemberMeta: {
+      color: palette.onSurfaceVariant,
+    },
+    manageEmptyText: {
+      color: palette.onSurfaceVariant,
+      paddingVertical: 12,
+    },
+    manageActions: {
+      gap: 12,
+    },
+    operationError: {
+      color: palette.error,
     },
     inputOutline: {
       borderRadius: radius.control,

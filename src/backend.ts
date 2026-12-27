@@ -157,6 +157,63 @@ export async function createMember(input: {
   if (error) throw error;
 }
 
+export async function updateMember(memberId: string, input: {
+  name: string;
+  email: string;
+  planId: string;
+}): Promise<void> {
+  const { error } = await requireSupabase()
+    .from("members")
+    .update({
+      name: input.name.trim(),
+      email: input.email.trim(),
+      plan_id: input.planId,
+    })
+    .eq("id", memberId)
+    .select("id")
+    .single();
+  if (error) throw error;
+}
+
+export async function renewMembership(memberId: string): Promise<void> {
+  const client = requireSupabase();
+  const { data, error: lookupError } = await client
+    .from("members")
+    .select("membership_expires_at")
+    .eq("id", memberId)
+    .single();
+  if (lookupError) throw lookupError;
+
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const currentExpiration = new Date(`${data.membership_expires_at}T00:00:00`);
+  const renewedUntil = new Date(currentExpiration > today ? currentExpiration : today);
+  renewedUntil.setDate(renewedUntil.getDate() + 30);
+  const expirationDate = [
+    renewedUntil.getFullYear(),
+    String(renewedUntil.getMonth() + 1).padStart(2, "0"),
+    String(renewedUntil.getDate()).padStart(2, "0"),
+  ].join("-");
+
+  const { error } = await client
+    .from("members")
+    .update({ membership_expires_at: expirationDate })
+    .eq("id", memberId)
+    .select("id")
+    .single();
+  if (error) throw error;
+}
+
+export async function deleteMember(memberId: string): Promise<void> {
+  const { error } = await requireSupabase()
+    .from("members")
+    .delete()
+    .eq("id", memberId)
+    .select("id")
+    .single();
+  if (error) throw error;
+}
+
 export async function createCheckIn(memberId: string): Promise<void> {
   const { error } = await requireSupabase().from("check_ins").insert({ member_id: memberId });
   if (error) throw error;

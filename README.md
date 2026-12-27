@@ -13,9 +13,9 @@ For a connected Android device, enable USB debugging and run `npm run android`.
 
 ## App features
 
-- **Visual style:** cross-platform Material 3 surfaces, role-based light and dark color schemes, safe-area-aware layouts, and a slide-out navigation drawer with a persistent theme toggle.
+- **Visual style:** cross-platform Material 3 surfaces, role-based light and dark color schemes, safe-area-aware layouts, and profile-manager navigation with account, privacy, and theme settings.
 - **Overview:** live member metrics, weekly check-ins, recent members, and a quick check-in shortcut.
-- **Members:** searchable member directory, membership status, and member creation.
+- **Members:** searchable member directory, membership status, and member management for adding, updating, renewing, and removing members.
 - **Check-in:** persistent manual attendance records. QR scanning is not configured.
 - **Plans:** membership tiers, pricing, included features, and live member counts.
 
@@ -23,7 +23,7 @@ The app uses Supabase Authentication and a PostgreSQL database. Admin sign-in is
 
 The selected theme is saved on device and applied consistently across the login screen and all workspace pages.
 
-The interface uses React Native Paper's Material 3 components and Roboto fonts, with adaptive navigation: a persistent workspace rail on wide screens and a navigation drawer on compact screens. `@material/web` is intentionally not used because its web components cannot render in the native iOS and Android apps.
+The interface uses React Native Paper's Material 3 components and Roboto fonts, with adaptive navigation: a persistent workspace rail on wide screens, a mobile bottom navigation bar, and a profile-manager drawer for account and app settings. `@material/web` is intentionally not used because its web components cannot render in the native iOS and Android apps.
 
 ## Supabase setup
 

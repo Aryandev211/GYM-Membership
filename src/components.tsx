@@ -4,9 +4,11 @@ import { ReactNode, useMemo, useRef, useState } from "react";
 import {
   Alert,
   Animated,
+  Image,
   Modal,
   Platform,
   Pressable,
+  ScrollView,
   StyleProp,
   StyleSheet,
   useWindowDimensions,
@@ -195,9 +197,31 @@ function NavigationMenu() {
   const { colors, mode, toggleTheme } = useAppTheme();
   const { session } = useAuth();
   const styles = useComponentStyles();
-  const pathname = usePathname();
-  const router = useRouter();
   const confirmSignOut = useSignOutConfirm();
+  const metadata = session?.user.user_metadata;
+  const profileName =
+    (typeof metadata?.full_name === "string" && metadata.full_name.trim()) ||
+    (typeof metadata?.name === "string" && metadata.name.trim()) ||
+    session?.user.email?.split("@")[0] ||
+    "Gym Administrator";
+  const avatarUrl =
+    (typeof metadata?.avatar_url === "string" && metadata.avatar_url) ||
+    (typeof metadata?.picture === "string" && metadata.picture) ||
+    null;
+  const initials = profileName
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+
+  const showInformation = (title: string, message: string) => {
+    if (Platform.OS === "web") {
+      window.alert(`${title}\n\n${message}`);
+      return;
+    }
+    Alert.alert(title, message);
+  };
 
   const drawerWidth = Math.min(width * 0.82, 320);
   const reducedMotion = useReducedMotion();
@@ -305,7 +329,7 @@ function NavigationMenu() {
                     Pulse Club
                   </Text>
                   <Text variant="labelSmall" style={styles.drawerBrandCaption}>
-                    Admin Workspace
+                    Profile manager
                   </Text>
                 </View>
                 <PaperIconButton
@@ -317,87 +341,115 @@ function NavigationMenu() {
                 />
               </View>
 
-              <Text variant="labelSmall" style={styles.drawerSectionLabel}>
-                NAVIGATION
-              </Text>
-              <View style={styles.drawerItems}>
-                {navigationItems.map((item) => {
-                  const active = isRouteActive(pathname, item.segment);
-                  return (
-                    <TouchableRipple
-                      key={item.segment}
-                      borderless
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
-                      onPress={() => closeDrawer(() => router.replace(item.href))}
-                      style={[styles.drawerItem, active && styles.drawerItemActive]}
-                    >
-                      <View style={styles.drawerItemContent}>
-                        <MaterialCommunityIcons
-                          name={active ? item.activeIcon : item.icon}
-                          size={22}
-                          color={active ? colors.onSecondaryContainer : colors.onSurfaceVariant}
-                        />
-                        <Text
-                          variant="labelLarge"
-                          style={[
-                            styles.drawerItemLabel,
-                            active && styles.drawerItemLabelActive,
-                          ]}
-                        >
-                          {item.label}
-                        </Text>
-                      </View>
-                    </TouchableRipple>
-                  );
-                })}
-              </View>
-
-              <Divider style={styles.drawerDivider} />
-
-              <Text variant="labelSmall" style={styles.drawerSectionLabel}>
-                PREFERENCES
-              </Text>
-              <TouchableRipple
-                borderless
-                onPress={toggleTheme}
-                style={styles.drawerPrefRow}
+              <ScrollView
+                style={styles.drawerScroll}
+                contentContainerStyle={styles.drawerScrollContent}
+                showsVerticalScrollIndicator={false}
               >
-                <View style={styles.drawerPrefContent}>
-                  <MaterialCommunityIcons
-                    name={mode === "dark" ? "weather-night" : "white-balance-sunny"}
-                    size={22}
-                    color={colors.onSurfaceVariant}
-                  />
-                  <Text variant="labelLarge" style={styles.drawerItemLabel}>
-                    Dark theme
-                  </Text>
-                  <Switch
-                    accessibilityLabel="Dark theme"
-                    value={mode === "dark"}
-                    onValueChange={toggleTheme}
-                  />
-                </View>
-              </TouchableRipple>
-
-              <View style={styles.drawerBottom}>
-                <View style={styles.accountCard}>
-                  <View style={styles.accountAvatar}>
-                    <MaterialCommunityIcons
-                      name="shield-account-outline"
-                      size={20}
-                      color={colors.onPrimaryContainer}
-                    />
+                <Text variant="labelSmall" style={styles.drawerSectionLabel}>
+                  PROFILE MANAGER
+                </Text>
+                <View style={styles.profileCard}>
+                  <View style={styles.profileAvatar}>
+                    {avatarUrl ? (
+                      <Image source={{ uri: avatarUrl }} style={styles.profileAvatarImage} />
+                    ) : (
+                      <Text variant="titleMedium" style={styles.profileInitials}>
+                        {initials || "A"}
+                      </Text>
+                    )}
                   </View>
                   <View style={styles.accountCopy}>
-                    <Text variant="labelMedium" numberOfLines={1} style={styles.accountName}>
-                      Gym Administrator
+                    <Text variant="labelLarge" numberOfLines={1} style={styles.accountName}>
+                      {profileName}
                     </Text>
                     <Text variant="bodySmall" numberOfLines={1} style={styles.accountEmail}>
                       {session?.user.email ?? "Owner account"}
                     </Text>
                   </View>
                 </View>
+
+                <Text variant="labelSmall" style={styles.drawerSectionLabel}>
+                  SETTINGS
+                </Text>
+                <TouchableRipple
+                  borderless
+                  onPress={toggleTheme}
+                  style={styles.drawerPrefRow}
+                >
+                  <View style={styles.drawerPrefContent}>
+                    <MaterialCommunityIcons
+                      name={mode === "dark" ? "weather-night" : "white-balance-sunny"}
+                      size={22}
+                      color={colors.onSurfaceVariant}
+                    />
+                    <Text variant="labelLarge" style={styles.drawerItemLabel}>
+                      Dark theme
+                    </Text>
+                    <Switch
+                      accessibilityLabel="Dark theme"
+                      value={mode === "dark"}
+                      onValueChange={toggleTheme}
+                    />
+                  </View>
+                </TouchableRipple>
+
+                <Divider style={styles.drawerDivider} />
+
+                <Text variant="labelSmall" style={styles.drawerSectionLabel}>
+                  ACCOUNT
+                </Text>
+                <TouchableRipple
+                  borderless
+                  onPress={() => closeDrawer(() => showInformation(
+                    "Manage accounts",
+                    `Signed in as ${session?.user.email ?? "Owner account"}. To use a different account, sign out and sign in again.`,
+                  ))}
+                  style={styles.drawerItem}
+                >
+                  <View style={styles.drawerItemContent}>
+                    <MaterialCommunityIcons
+                      name="account-cog-outline"
+                      size={22}
+                      color={colors.onSurfaceVariant}
+                    />
+                    <Text variant="labelLarge" style={styles.drawerItemLabel}>
+                      Manage accounts
+                    </Text>
+                    <MaterialCommunityIcons
+                      name="chevron-right"
+                      size={20}
+                      color={colors.onSurfaceVariant}
+                    />
+                  </View>
+                </TouchableRipple>
+                <TouchableRipple
+                  borderless
+                  onPress={() => closeDrawer(() => showInformation(
+                    "Privacy",
+                    "Gym membership and account data is stored in the Supabase project configured for this app. Contact your project administrator for questions about access or data handling.",
+                  ))}
+                  style={styles.drawerItem}
+                >
+                  <View style={styles.drawerItemContent}>
+                    <MaterialCommunityIcons
+                      name="shield-lock-outline"
+                      size={22}
+                      color={colors.onSurfaceVariant}
+                    />
+                    <Text variant="labelLarge" style={styles.drawerItemLabel}>
+                      Privacy
+                    </Text>
+                    <MaterialCommunityIcons
+                      name="chevron-right"
+                      size={20}
+                      color={colors.onSurfaceVariant}
+                    />
+                  </View>
+                </TouchableRipple>
+              </ScrollView>
+
+              <View style={styles.drawerBottom}>
                 <Button
                   mode="outlined"
                   icon="logout"
@@ -1019,6 +1071,12 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       paddingHorizontal: 14,
       paddingVertical: 12,
     },
+    drawerScroll: {
+      flex: 1,
+    },
+    drawerScrollContent: {
+      paddingBottom: 12,
+    },
     drawerHeader: {
       flexDirection: "row",
       alignItems: "center",
@@ -1118,6 +1176,32 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       color: palette.onSurfaceVariant,
       fontSize: 11,
     },
+    profileCard: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 12,
+      padding: 12,
+      marginHorizontal: 4,
+      borderRadius: radius.medium,
+      backgroundColor: palette.surfaceContainer,
+    },
+    profileAvatar: {
+      width: 44,
+      height: 44,
+      borderRadius: 22,
+      overflow: "hidden",
+      backgroundColor: palette.primaryContainer,
+      alignItems: "center",
+      justifyContent: "center",
+    },
+    profileAvatarImage: {
+      width: "100%",
+      height: "100%",
+    },
+    profileInitials: {
+      color: palette.onPrimaryContainer,
+      fontFamily: "Roboto_500Medium",
+    },
     accountSignOut: {
       margin: 0,
     },
@@ -1194,7 +1278,6 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "center",
       gap: 4,
     },
-    // Mobile Floating Bottom Navigation Bar (M3)
     bottomBarSafe: {
       position: "absolute",
       left: 0,
@@ -1231,9 +1314,6 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       borderRadius: radius.pill,
       alignItems: "center",
       justifyContent: "center",
-    },
-    bottomPillActive: {
-      backgroundColor: palette.secondaryContainer,
     },
     bottomLabel: {
       color: palette.onSurfaceVariant,
