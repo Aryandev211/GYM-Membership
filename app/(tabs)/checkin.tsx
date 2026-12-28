@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -27,6 +27,8 @@ import { MotionFadeSlide, MotionPulseDot, motionDuration } from "../../src/motio
 import { createCommonStyles, Palette, radius, ThemeMode, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
+const MEMBER_PAGE_SIZE = 15;
+
 export default function CheckInScreen() {
   const { colors, mode } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, mode), [colors, mode]);
@@ -34,16 +36,19 @@ export default function CheckInScreen() {
   const { isDesktop, isWide } = useResponsiveLayout();
 
   const [query, setQuery] = useState("");
+  const [visibleMemberCount, setVisibleMemberCount] = useState(MEMBER_PAGE_SIZE);
+  const [visibleCheckedInCount, setVisibleCheckedInCount] = useState(MEMBER_PAGE_SIZE);
   const [members, setMembers] = useState<Member[]>([]);
   const [checkedIn, setCheckedIn] = useState<string[]>([]);
   const [checkInCount, setCheckInCount] = useState(0);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
   const [savingMemberId, setSavingMemberId] = useState<string | null>(null);
   const [snackbar, setSnackbar] = useState<string | null>(null);
 
   const refresh = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     setError(null);
     try {
       const startOfToday = new Date();
@@ -55,6 +60,7 @@ export default function CheckInScreen() {
       setMembers(nextMembers);
       setCheckInCount(todayCheckIns.length);
       setCheckedIn([...new Set(todayCheckIns.map((checkIn) => checkIn.member_id))]);
+      hasLoadedRef.current = true;
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load check-ins.");
     } finally {
@@ -72,6 +78,7 @@ export default function CheckInScreen() {
     () => members.filter((member) => member.status !== "Expired"),
     [members],
   );
+  const checkedInSet = useMemo(() => new Set(checkedIn), [checkedIn]);
 
   const availableMembers = useMemo(
     () =>
@@ -80,11 +87,13 @@ export default function CheckInScreen() {
       ),
     [eligibleMembers, query],
   );
+  const visibleAvailableMembers = availableMembers.slice(0, visibleMemberCount);
 
   const checkedInMembers = useMemo(
-    () => members.filter((member) => checkedIn.includes(member.id)),
-    [members, checkedIn],
+    () => members.filter((member) => checkedInSet.has(member.id)),
+    [members, checkedInSet],
   );
+  const visibleCheckedInMembers = checkedInMembers.slice(0, visibleCheckedInCount);
 
   const attendanceRatio = eligibleMembers.length
     ? Math.min(1, checkedIn.length / eligibleMembers.length)
@@ -95,8 +104,20 @@ export default function CheckInScreen() {
     setError(null);
     try {
       await createCheckIn(member.id);
+      const time = new Intl.DateTimeFormat("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(new Date());
+      setMembers((current) =>
+        current.map((item) =>
+          item.id === member.id ? { ...item, lastVisit: `Today, ${time}` } : item,
+        ),
+      );
+      setCheckedIn((current) =>
+        current.includes(member.id) ? current : [...current, member.id],
+      );
+      setCheckInCount((count) => count + 1);
       setSnackbar(`${member.name} checked in.`);
-      await refresh();
     } catch (checkInError) {
       setError(checkInError instanceof Error ? checkInError.message : "Could not check in this member.");
     } finally {
@@ -195,7 +216,10 @@ export default function CheckInScreen() {
                 <SectionHeading title="Manual check-in" />
                 <SearchField
                   value={query}
-                  onChangeText={setQuery}
+                  onChangeText={(value) => {
+                    setQuery(value);
+                    setVisibleMemberCount(MEMBER_PAGE_SIZE);
+                  }}
                   placeholder="Search eligible members"
                 />
 
@@ -217,8 +241,8 @@ export default function CheckInScreen() {
                   </Panel>
                 ) : (
                   <View style={styles.memberList}>
-                    {availableMembers.map((member) => {
-                      const isCheckedIn = checkedIn.includes(member.id);
+                    {visibleAvailableMembers.map((member) => {
+                      const isCheckedIn = checkedInSet.has(member.id);
                       return (
                         <Panel key={member.id} style={styles.memberCard}>
                           <MemberRow
@@ -244,6 +268,17 @@ export default function CheckInScreen() {
                         </Panel>
                       );
                     })}
+                    {visibleAvailableMembers.length < availableMembers.length ? (
+                      <LiquidGlassButton
+                        size="small"
+                        variant="tinted"
+                        onPress={() =>
+                          setVisibleMemberCount((count) => count + MEMBER_PAGE_SIZE)
+                        }
+                      >
+                        Show more members
+                      </LiquidGlassButton>
+                    ) : null}
                   </View>
                 )}
               </View>
@@ -264,7 +299,7 @@ export default function CheckInScreen() {
                       description="Members you check in will appear here."
                     />
                   ) : (
-                    checkedInMembers.map((member, index) => (
+                    visibleCheckedInMembers.map((member, index) => (
                       <View
                         key={member.id}
                         style={[
@@ -289,6 +324,17 @@ export default function CheckInScreen() {
                       </View>
                     ))
                   )}
+                  {visibleCheckedInMembers.length < checkedInMembers.length ? (
+                    <LiquidGlassButton
+                      size="small"
+                      variant="tinted"
+                      onPress={() =>
+                        setVisibleCheckedInCount((count) => count + MEMBER_PAGE_SIZE)
+                      }
+                    >
+                      Show more check-ins
+                    </LiquidGlassButton>
+                  ) : null}
                 </Panel>
               </View>
 

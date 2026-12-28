@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -52,6 +52,7 @@ import { useAppTheme } from "../../src/theme-context";
 
 const filters = ["All", "Active", "Due soon", "Expired"] as const;
 type Filter = (typeof filters)[number];
+const MEMBER_PAGE_SIZE = 15;
 
 export default function MembersScreen() {
   const { colors, mode } = useAppTheme();
@@ -62,10 +63,14 @@ export default function MembersScreen() {
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All");
+  const [visibleMemberCount, setVisibleMemberCount] = useState(MEMBER_PAGE_SIZE);
+  const [manageQuery, setManageQuery] = useState("");
+  const [visibleManageMemberCount, setVisibleManageMemberCount] = useState(MEMBER_PAGE_SIZE);
   const [members, setMembers] = useState<Member[]>([]);
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
   const [showManageDialog, setShowManageDialog] = useState(false);
   const [showAddModal, setShowAddModal] = useState(false);
@@ -86,12 +91,13 @@ export default function MembersScreen() {
   );
 
   const refresh = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     setLoadError(null);
     try {
       const [nextMembers, nextPlans] = await Promise.all([getMembers(), getPlans()]);
       setMembers(nextMembers);
       setPlans(nextPlans);
+      hasLoadedRef.current = true;
     } catch (error) {
       setLoadError(error instanceof Error ? error.message : "Could not load members.");
     } finally {
@@ -123,6 +129,15 @@ export default function MembersScreen() {
       }),
     [members, filter, query],
   );
+  const visibleMembers = filteredMembers.slice(0, visibleMemberCount);
+  const manageableMembers = useMemo(() => {
+    const search = manageQuery.trim().toLowerCase();
+    if (!search) return members;
+    return members.filter((member) =>
+      `${member.name} ${member.email} ${member.plan}`.toLowerCase().includes(search),
+    );
+  }, [manageQuery, members]);
+  const visibleManageMembers = manageableMembers.slice(0, visibleManageMemberCount);
 
   const openAddDialog = () => {
     setEditingMemberId(null);
@@ -229,7 +244,11 @@ export default function MembersScreen() {
               icon="account-cog-outline"
               variant="primary"
               size="small"
-              onPress={() => setShowManageDialog(true)}
+              onPress={() => {
+                setManageQuery("");
+                setVisibleManageMemberCount(MEMBER_PAGE_SIZE);
+                setShowManageDialog(true);
+              }}
             >
               {isMobile ? "Manage" : "Manage members"}
             </LiquidGlassButton>
@@ -239,7 +258,13 @@ export default function MembersScreen() {
         {/* Toolbar */}
         <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={8}>
           <View style={styles.toolbar}>
-            <SearchField value={query} onChangeText={setQuery} />
+            <SearchField
+              value={query}
+              onChangeText={(value) => {
+                setQuery(value);
+                setVisibleMemberCount(MEMBER_PAGE_SIZE);
+              }}
+            />
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
@@ -251,7 +276,10 @@ export default function MembersScreen() {
                     key={item}
                     label={`${item} · ${filterCounts[item]}`}
                     selected={filter === item}
-                    onPress={() => setFilter(item)}
+                    onPress={() => {
+                      setFilter(item);
+                      setVisibleMemberCount(MEMBER_PAGE_SIZE);
+                    }}
                   />
                 ))}
               </LiquidGlassContainer>
@@ -300,6 +328,7 @@ export default function MembersScreen() {
                   ? () => {
                       setQuery("");
                       setFilter("All");
+                      setVisibleMemberCount(MEMBER_PAGE_SIZE);
                     }
                   : () => setShowManageDialog(true)
               }
@@ -319,7 +348,7 @@ export default function MembersScreen() {
                   </DataTable.Title>
                 </DataTable.Header>
 
-                {filteredMembers.map((member) => (
+                {visibleMembers.map((member) => (
                   <DataTable.Row
                     key={member.id}
                     style={styles.tableRow}
@@ -364,7 +393,7 @@ export default function MembersScreen() {
         ) : (
           <MotionFadeSlide delay={90} duration={motionDuration.medium3} offset={10}>
             <View style={styles.cardList}>
-              {filteredMembers.map((member) => (
+              {visibleMembers.map((member) => (
                 <Panel key={member.id} style={styles.memberCard}>
                   <MemberRow
                     member={member}
@@ -404,6 +433,20 @@ export default function MembersScreen() {
           </MotionFadeSlide>
         )}
 
+        {visibleMembers.length < filteredMembers.length ? (
+          <View style={{ alignItems: "center", marginTop: 16 }}>
+            <LiquidGlassButton
+              size="small"
+              variant="tinted"
+              onPress={() =>
+                setVisibleMemberCount((count) => count + MEMBER_PAGE_SIZE)
+              }
+            >
+              Show more members
+            </LiquidGlassButton>
+          </View>
+        ) : null}
+
         <View style={styles.note}>
           <MaterialCommunityIcons
             name="information-outline"
@@ -437,34 +480,55 @@ export default function MembersScreen() {
               Add member
             </LiquidGlassButton>
             {members.length ? (
-              <ScrollView
-                style={styles.manageList}
-                showsVerticalScrollIndicator={false}
-              >
-                {members.map((member) => (
-                  <View key={member.id} style={styles.manageMemberRow}>
-                    <Avatar initials={member.initials} color={member.color} size={40} />
-                    <View style={styles.manageMemberCopy}>
-                      <Text variant="titleSmall" numberOfLines={1} style={styles.memberName}>
-                        {member.name}
-                      </Text>
-                      <Text variant="bodySmall" numberOfLines={1} style={styles.memberEmail}>
-                        {member.email}
-                      </Text>
-                      <Text variant="labelSmall" numberOfLines={1} style={styles.manageMemberMeta}>
-                        {member.plan} · {member.status}
-                      </Text>
+              <>
+                <SearchField
+                  value={manageQuery}
+                  onChangeText={(value) => {
+                    setManageQuery(value);
+                    setVisibleManageMemberCount(MEMBER_PAGE_SIZE);
+                  }}
+                  placeholder="Search members"
+                />
+                <ScrollView
+                  style={styles.manageList}
+                  showsVerticalScrollIndicator={false}
+                >
+                  {visibleManageMembers.map((member) => (
+                    <View key={member.id} style={styles.manageMemberRow}>
+                      <Avatar initials={member.initials} color={member.color} size={40} />
+                      <View style={styles.manageMemberCopy}>
+                        <Text variant="titleSmall" numberOfLines={1} style={styles.memberName}>
+                          {member.name}
+                        </Text>
+                        <Text variant="bodySmall" numberOfLines={1} style={styles.memberEmail}>
+                          {member.email}
+                        </Text>
+                        <Text variant="labelSmall" numberOfLines={1} style={styles.manageMemberMeta}>
+                          {member.plan} · {member.status}
+                        </Text>
+                      </View>
+                      <LiquidGlassButton
+                        variant="tinted"
+                        size="small"
+                        onPress={() => openMemberActions(member)}
+                      >
+                        Manage
+                      </LiquidGlassButton>
                     </View>
+                  ))}
+                  {visibleManageMembers.length < manageableMembers.length ? (
                     <LiquidGlassButton
-                      variant="tinted"
                       size="small"
-                      onPress={() => openMemberActions(member)}
+                      variant="tinted"
+                      onPress={() =>
+                        setVisibleManageMemberCount((count) => count + MEMBER_PAGE_SIZE)
+                      }
                     >
-                      Manage
+                      Show more members
                     </LiquidGlassButton>
-                  </View>
-                ))}
-              </ScrollView>
+                  ) : null}
+                </ScrollView>
+              </>
             ) : (
               <Text variant="bodyMedium" style={styles.manageEmptyText}>
                 No members yet. Add a member to get started.

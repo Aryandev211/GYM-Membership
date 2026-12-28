@@ -28,6 +28,72 @@ export type CheckIn = {
 };
 
 const avatarColors = ["#7557d9", "#357d70", "#c56b49", "#4978b7", "#bd5b82", "#a77d38"];
+const CACHE_TTL_MS = 30_000;
+
+type CacheEntry<T> = {
+  value: T;
+  expiresAt: number;
+};
+
+type AsyncCache<T> = {
+  get: (load: () => Promise<T>) => Promise<T>;
+  invalidate: () => void;
+};
+
+function createAsyncCache<T>(): AsyncCache<T> {
+  let entry: CacheEntry<T> | null = null;
+  let pending: Promise<T> | null = null;
+  let generation = 0;
+
+  return {
+    get(load) {
+      if (entry && entry.expiresAt > Date.now()) return Promise.resolve(entry.value);
+      if (pending) return pending;
+
+      const requestGeneration = generation;
+      let request: Promise<T>;
+      request = load()
+        .then((value) => {
+          if (generation === requestGeneration) {
+            entry = { value, expiresAt: Date.now() + CACHE_TTL_MS };
+          }
+          return value;
+        })
+        .finally(() => {
+          if (pending === request) pending = null;
+        });
+      pending = request;
+      return request;
+    },
+    invalidate() {
+      generation += 1;
+      entry = null;
+      pending = null;
+    },
+  };
+}
+
+const membersCache = createAsyncCache<Member[]>();
+const plansCache = createAsyncCache<MembershipPlan[]>();
+const checkInsCaches = new Map<string, AsyncCache<CheckIn[]>>();
+
+function invalidateMembersCache() {
+  membersCache.invalidate();
+}
+
+function invalidatePlansCache() {
+  plansCache.invalidate();
+}
+
+function invalidateCheckInsCaches() {
+  for (const cache of checkInsCaches.values()) cache.invalidate();
+}
+
+export function invalidateBackendCache() {
+  invalidateMembersCache();
+  invalidatePlansCache();
+  invalidateCheckInsCaches();
+}
 
 function initials(name: string) {
   return name
@@ -61,22 +127,20 @@ function formatVisit(value: string | undefined) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric" }).format(date);
 }
 
-export async function getMembers(): Promise<Member[]> {
+async function fetchMembers(): Promise<Member[]> {
   const client = requireSupabase();
-  const [membersResult, plansResult, checkInsResult] = await Promise.all([
+  const [membersResult, plansResult, lastCheckInsResult] = await Promise.all([
     client.from("members").select("id, name, email, plan_id, membership_expires_at, color").order("name"),
     client.from("plans").select("id, name"),
-    client.from("check_ins").select("member_id, checked_in_at").order("checked_in_at", { ascending: false }),
+    client.from("member_last_check_ins").select("member_id, checked_in_at"),
   ]);
   if (membersResult.error) throw membersResult.error;
   if (plansResult.error) throw plansResult.error;
-  if (checkInsResult.error) throw checkInsResult.error;
+  if (lastCheckInsResult.error) throw lastCheckInsResult.error;
 
   const planNames = new Map(plansResult.data.map((plan) => [plan.id, plan.name]));
   const lastVisits = new Map<string, string>();
-  for (const checkIn of checkInsResult.data) {
-    if (!lastVisits.has(checkIn.member_id)) lastVisits.set(checkIn.member_id, checkIn.checked_in_at);
-  }
+  for (const checkIn of lastCheckInsResult.data) lastVisits.set(checkIn.member_id, checkIn.checked_in_at);
 
   return (membersResult.data as MemberRow[]).map((member) => ({
     id: member.id,
@@ -92,19 +156,22 @@ export async function getMembers(): Promise<Member[]> {
   }));
 }
 
-export async function getPlans(): Promise<MembershipPlan[]> {
+export function getMembers(): Promise<Member[]> {
+  return membersCache.get(fetchMembers);
+}
+
+async function fetchPlans(): Promise<MembershipPlan[]> {
   const client = requireSupabase();
-  const [plansResult, membersResult] = await Promise.all([
+  const [plansResult, memberCountsResult] = await Promise.all([
     client.from("plans").select("id, name, description, price_cents, billing_period, features, featured, sort_order").eq("is_active", true).order("sort_order"),
-    client.from("members").select("plan_id"),
+    client.from("member_plan_counts").select("plan_id, member_count"),
   ]);
   if (plansResult.error) throw plansResult.error;
-  if (membersResult.error) throw membersResult.error;
+  if (memberCountsResult.error) throw memberCountsResult.error;
 
-  const memberCounts = new Map<string, number>();
-  for (const member of membersResult.data) {
-    memberCounts.set(member.plan_id, (memberCounts.get(member.plan_id) ?? 0) + 1);
-  }
+  const memberCounts = new Map(
+    memberCountsResult.data.map((item) => [item.plan_id, Number(item.member_count)]),
+  );
 
   return (plansResult.data as PlanRow[]).map((plan) => ({
     id: plan.id,
@@ -124,7 +191,11 @@ export async function getPlans(): Promise<MembershipPlan[]> {
   }));
 }
 
-export async function getCheckInsSince(start: Date): Promise<CheckIn[]> {
+export function getPlans(): Promise<MembershipPlan[]> {
+  return plansCache.get(fetchPlans);
+}
+
+async function fetchCheckInsSince(start: Date): Promise<CheckIn[]> {
   const { data, error } = await requireSupabase()
     .from("check_ins")
     .select("id, member_id, checked_in_at")
@@ -132,6 +203,16 @@ export async function getCheckInsSince(start: Date): Promise<CheckIn[]> {
     .order("checked_in_at", { ascending: false });
   if (error) throw error;
   return data;
+}
+
+export function getCheckInsSince(start: Date): Promise<CheckIn[]> {
+  const key = start.toISOString();
+  let cache = checkInsCaches.get(key);
+  if (!cache) {
+    cache = createAsyncCache<CheckIn[]>();
+    checkInsCaches.set(key, cache);
+  }
+  return cache.get(() => fetchCheckInsSince(start));
 }
 
 export async function createMember(input: {
@@ -155,6 +236,8 @@ export async function createMember(input: {
     color: avatarColors[paletteIndex],
   });
   if (error) throw error;
+  invalidateMembersCache();
+  invalidatePlansCache();
 }
 
 export async function updateMember(memberId: string, input: {
@@ -173,6 +256,8 @@ export async function updateMember(memberId: string, input: {
     .select("id")
     .single();
   if (error) throw error;
+  invalidateMembersCache();
+  invalidatePlansCache();
 }
 
 export async function renewMembership(memberId: string): Promise<void> {
@@ -202,6 +287,7 @@ export async function renewMembership(memberId: string): Promise<void> {
     .select("id")
     .single();
   if (error) throw error;
+  invalidateMembersCache();
 }
 
 export async function deleteMember(memberId: string): Promise<void> {
@@ -212,9 +298,14 @@ export async function deleteMember(memberId: string): Promise<void> {
     .select("id")
     .single();
   if (error) throw error;
+  invalidateMembersCache();
+  invalidatePlansCache();
+  invalidateCheckInsCaches();
 }
 
 export async function createCheckIn(memberId: string): Promise<void> {
   const { error } = await requireSupabase().from("check_ins").insert({ member_id: memberId });
   if (error) throw error;
+  invalidateMembersCache();
+  invalidateCheckInsCaches();
 }

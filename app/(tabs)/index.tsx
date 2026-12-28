@@ -1,6 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useRef, useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
@@ -10,7 +10,12 @@ import {
   Text,
 } from "react-native-paper";
 import { useAuth } from "../../src/auth";
-import { CheckIn, getCheckInsSince, getMembers } from "../../src/backend";
+import {
+  CheckIn,
+  getCheckInsSince,
+  getMembers,
+  invalidateBackendCache,
+} from "../../src/backend";
 import {
   EmptyState,
   MemberRow,
@@ -54,6 +59,7 @@ export default function OverviewScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [menuVisible, setMenuVisible] = useState(false);
+  const hasLoadedRef = useRef(false);
 
   const recentMembers = members.slice(0, 4);
   const todayCheckIns = checkIns.filter(
@@ -86,7 +92,7 @@ export default function OverviewScreen() {
   const weekTotal = week.reduce((total, item) => total + item.count, 0);
 
   const refresh = useCallback(async () => {
-    setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     setError(null);
     const startOfWeek = new Date();
     startOfWeek.setHours(0, 0, 0, 0);
@@ -98,6 +104,7 @@ export default function OverviewScreen() {
       ]);
       setMembers(nextMembers);
       setCheckIns(nextCheckIns);
+      hasLoadedRef.current = true;
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load your club data.");
     } finally {
@@ -161,7 +168,10 @@ export default function OverviewScreen() {
                 iconSize={20}
                 color={colors.onSurface}
                 accessibilityLabel="Refresh overview"
-                onPress={() => void refresh()}
+                onPress={() => {
+                  invalidateBackendCache();
+                  void refresh();
+                }}
               />
               <Menu
                 visible={menuVisible}
