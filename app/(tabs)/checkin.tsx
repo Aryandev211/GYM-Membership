@@ -5,7 +5,6 @@ import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ActivityIndicator,
-  Button,
   ProgressBar,
   Snackbar,
   Text,
@@ -23,13 +22,14 @@ import {
   useResponsiveLayout,
 } from "../../src/components";
 import { Member } from "../../src/data";
+import { LiquidGlassButton, LiquidGlassSurface } from "../../src/liquid-glass";
 import { MotionFadeSlide, MotionPulseDot, motionDuration } from "../../src/motion";
-import { createCommonStyles, Palette, radius } from "../../src/theme";
+import { createCommonStyles, Palette, radius, ThemeMode, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
 export default function CheckInScreen() {
-  const { colors } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors), [colors]);
+  const { colors, mode } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors, mode), [colors, mode]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const { isDesktop, isWide } = useResponsiveLayout();
 
@@ -118,188 +118,199 @@ export default function CheckInScreen() {
 
         {/* Today Summary Strip */}
         <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={10}>
-        <Panel style={styles.summaryCard}>
-          <View style={styles.summaryTop}>
-            <View style={styles.summaryLeft}>
-              <View style={styles.summaryIcon}>
-                <MaterialCommunityIcons
-                  name="calendar-check-outline"
-                  size={22}
-                  color={colors.onPrimaryContainer}
-                />
+          <Panel style={styles.summaryCard}>
+            <View style={styles.summaryTop}>
+              <View style={styles.summaryLeft}>
+                <View style={styles.summaryIcon}>
+                  <MaterialCommunityIcons
+                    name="calendar-check-outline"
+                    size={22}
+                    color={colors.primary}
+                  />
+                </View>
+                <View>
+                  <Text variant="headlineMedium" style={styles.summaryNumber}>
+                    {checkInCount}
+                  </Text>
+                  <Text variant="bodySmall" style={styles.summaryLabel}>
+                    Check-ins recorded today
+                  </Text>
+                </View>
               </View>
-              <View>
-                <Text variant="headlineMedium" style={styles.summaryNumber}>
-                  {checkInCount}
+              <LiquidGlassSurface
+                effect="clear"
+                borderRadius={radius.pill}
+                tintColor={withAlpha(colors.success, mode === "dark" ? 0.2 : 0.13)}
+                style={[styles.openPill, { borderColor: withAlpha(colors.success, 0.32) }]}
+              >
+                <MotionPulseDot color={colors.success} size={7} />
+                <Text variant="labelSmall" style={styles.openText}>
+                  Open
                 </Text>
-                <Text variant="bodySmall" style={styles.summaryLabel}>
-                  Check-ins recorded today
-                </Text>
-              </View>
+              </LiquidGlassSurface>
             </View>
-            <View style={styles.openPill}>
-              <MotionPulseDot color={colors.success} size={7} />
-              <Text variant="labelSmall" style={styles.openText}>
-                Open
-              </Text>
-            </View>
-          </View>
 
-          <View style={styles.progressBlock}>
-            <View style={styles.progressHeader}>
-              <Text variant="labelMedium" style={styles.progressLabel}>
-                Eligible members checked in
-              </Text>
-              <Text variant="labelMedium" style={styles.progressValue}>
-                {checkedIn.length} / {eligibleMembers.length}
-              </Text>
+            <View style={styles.progressBlock}>
+              <View style={styles.progressHeader}>
+                <Text variant="labelMedium" style={styles.progressLabel}>
+                  Eligible members checked in
+                </Text>
+                <Text variant="labelMedium" style={styles.progressValue}>
+                  {checkedIn.length} / {eligibleMembers.length}
+                </Text>
+              </View>
+              <ProgressBar
+                progress={attendanceRatio}
+                color={colors.primary}
+                style={styles.progressBar}
+              />
             </View>
-            <ProgressBar
-              progress={attendanceRatio}
-              color={colors.primary}
-              style={styles.progressBar}
-            />
-          </View>
-        </Panel>
+          </Panel>
         </MotionFadeSlide>
 
         {error ? (
-          <View style={styles.errorBanner}>
+          <LiquidGlassSurface
+            effect="clear"
+            borderRadius={radius.control}
+            tintColor={withAlpha(colors.error, mode === "dark" ? 0.22 : 0.12)}
+            style={[styles.errorBanner, { borderColor: withAlpha(colors.error, 0.35) }]}
+          >
             <MaterialCommunityIcons
               name="alert-circle-outline"
               size={18}
-              color={colors.onErrorContainer}
+              color={colors.error}
             />
             <Text variant="bodySmall" style={styles.errorText}>
               {error}
             </Text>
-          </View>
+          </LiquidGlassSurface>
         ) : null}
 
         {/* Responsive Main Layout */}
         <MotionFadeSlide delay={100} duration={motionDuration.medium3} offset={12}>
-        <View style={[styles.mainGrid, isDesktop && styles.mainGridDesktop]}>
-          {/* Left Column: Manual Check-in + QR info */}
-          <View style={[styles.leftCol, isDesktop && styles.leftColDesktop]}>
-            <View style={commonStyles.section}>
-              <SectionHeading title="Manual check-in" />
-              <SearchField
-                value={query}
-                onChangeText={setQuery}
-                placeholder="Search eligible members"
-              />
+          <View style={[styles.mainGrid, isDesktop && styles.mainGridDesktop]}>
+            {/* Left Column: Manual Check-in */}
+            <View style={[styles.leftCol, isDesktop && styles.leftColDesktop]}>
+              <View style={commonStyles.section}>
+                <SectionHeading title="Manual check-in" />
+                <SearchField
+                  value={query}
+                  onChangeText={setQuery}
+                  placeholder="Search eligible members"
+                />
 
-              {loading ? (
-                <Panel style={styles.statePanel}>
-                  <ActivityIndicator color={colors.primary} size="large" />
-                </Panel>
-              ) : !availableMembers.length ? (
-                <Panel style={styles.statePanel}>
-                  <EmptyState
-                    icon="account-search-outline"
-                    title="No eligible members found"
-                    description={
-                      query.trim()
-                        ? "No active or due-soon members match your search."
-                        : "Add an active member to start recording check-ins."
-                    }
-                  />
-                </Panel>
-              ) : (
-                <View style={styles.memberList}>
-                  {availableMembers.map((member) => {
-                    const isCheckedIn = checkedIn.includes(member.id);
-                    return (
-                      <Panel key={member.id} style={styles.memberCard}>
-                        <MemberRow
-                          member={member}
-                          noBorder
-                          trailing={<StatusBadge status={member.status} />}
-                        />
-                        <View style={styles.checkinFooter}>
-                          <Text variant="bodySmall" style={styles.planText}>
-                            {member.plan} plan
-                          </Text>
-                          <Button
-                            mode={isCheckedIn ? "contained-tonal" : "contained"}
-                            icon={isCheckedIn ? "check" : "login"}
-                            disabled={isCheckedIn || savingMemberId === member.id}
-                            loading={savingMemberId === member.id}
-                            onPress={() => void handleCheckIn(member)}
-                          >
-                            {isCheckedIn ? "Checked in" : "Check in"}
-                          </Button>
-                        </View>
-                      </Panel>
-                    );
-                  })}
-                </View>
-              )}
-            </View>
-          </View>
-
-          {/* Right Column: Checked in today + QR unavailable notice */}
-          <View style={[styles.rightCol, isDesktop && styles.rightColDesktop]}>
-            <View style={commonStyles.section}>
-              <SectionHeading
-                title="Checked in today"
-                action={`${checkedInMembers.length} total`}
-              />
-              <Panel style={styles.todayPanel}>
-                {!checkedInMembers.length ? (
-                  <EmptyState
-                    icon="clock-outline"
-                    title="No visits yet today"
-                    description="Members you check in will appear here."
-                  />
+                {loading ? (
+                  <Panel style={styles.statePanel}>
+                    <ActivityIndicator color={colors.primary} size="large" />
+                  </Panel>
+                ) : !availableMembers.length ? (
+                  <Panel style={styles.statePanel}>
+                    <EmptyState
+                      icon="account-search-outline"
+                      title="No eligible members found"
+                      description={
+                        query.trim()
+                          ? "No active or due-soon members match your search."
+                          : "Add an active member to start recording check-ins."
+                      }
+                    />
+                  </Panel>
                 ) : (
-                  checkedInMembers.map((member, index) => (
-                    <View
-                      key={member.id}
-                      style={[
-                        styles.currentRow,
-                        index === checkedInMembers.length - 1 && styles.currentRowLast,
-                      ]}
-                    >
-                      <Avatar initials={member.initials} color={member.color} size={38} />
-                      <View style={styles.currentInfo}>
-                        <Text variant="titleSmall" numberOfLines={1} style={styles.currentName}>
-                          {member.name}
-                        </Text>
-                        <Text variant="bodySmall" numberOfLines={1} style={styles.currentMeta}>
-                          {member.plan} · {member.lastVisit}
-                        </Text>
-                      </View>
-                      <MaterialCommunityIcons
-                        name="check-circle"
-                        size={20}
-                        color={colors.success}
-                      />
-                    </View>
-                  ))
+                  <View style={styles.memberList}>
+                    {availableMembers.map((member) => {
+                      const isCheckedIn = checkedIn.includes(member.id);
+                      return (
+                        <Panel key={member.id} style={styles.memberCard}>
+                          <MemberRow
+                            member={member}
+                            noBorder
+                            trailing={<StatusBadge status={member.status} />}
+                          />
+                          <View style={styles.checkinFooter}>
+                            <Text variant="bodySmall" style={styles.planText}>
+                              {member.plan} plan
+                            </Text>
+                            <LiquidGlassButton
+                              variant={isCheckedIn ? "tinted" : "primary"}
+                              size="small"
+                              icon={isCheckedIn ? "check" : "login"}
+                              disabled={isCheckedIn || savingMemberId === member.id}
+                              loading={savingMemberId === member.id}
+                              onPress={() => void handleCheckIn(member)}
+                            >
+                              {isCheckedIn ? "Checked in" : "Check in"}
+                            </LiquidGlassButton>
+                          </View>
+                        </Panel>
+                      );
+                    })}
+                  </View>
                 )}
+              </View>
+            </View>
+
+            {/* Right Column: Checked in today + QR unavailable notice */}
+            <View style={[styles.rightCol, isDesktop && styles.rightColDesktop]}>
+              <View style={commonStyles.section}>
+                <SectionHeading
+                  title="Checked in today"
+                  action={`${checkedInMembers.length} total`}
+                />
+                <Panel style={styles.todayPanel}>
+                  {!checkedInMembers.length ? (
+                    <EmptyState
+                      icon="clock-outline"
+                      title="No visits yet today"
+                      description="Members you check in will appear here."
+                    />
+                  ) : (
+                    checkedInMembers.map((member, index) => (
+                      <View
+                        key={member.id}
+                        style={[
+                          styles.currentRow,
+                          index === checkedInMembers.length - 1 && styles.currentRowLast,
+                        ]}
+                      >
+                        <Avatar initials={member.initials} color={member.color} size={38} />
+                        <View style={styles.currentInfo}>
+                          <Text variant="titleSmall" numberOfLines={1} style={styles.currentName}>
+                            {member.name}
+                          </Text>
+                          <Text variant="bodySmall" numberOfLines={1} style={styles.currentMeta}>
+                            {member.plan} · {member.lastVisit}
+                          </Text>
+                        </View>
+                        <MaterialCommunityIcons
+                          name="check-circle"
+                          size={20}
+                          color={colors.success}
+                        />
+                      </View>
+                    ))
+                  )}
+                </Panel>
+              </View>
+
+              <Panel tonal style={styles.qrNotice}>
+                <View style={styles.qrIcon}>
+                  <MaterialCommunityIcons
+                    name="qrcode-scan"
+                    size={22}
+                    color={colors.secondary}
+                  />
+                </View>
+                <View style={styles.qrCopy}>
+                  <Text variant="titleSmall" style={styles.qrTitle}>
+                    QR pass scanning
+                  </Text>
+                  <Text variant="bodySmall" style={styles.qrSubtitle}>
+                    Camera QR scanning is not configured in this workspace. Use manual check-in above.
+                  </Text>
+                </View>
               </Panel>
             </View>
-
-            <Panel tonal style={styles.qrNotice}>
-              <View style={styles.qrIcon}>
-                <MaterialCommunityIcons
-                  name="qrcode-scan"
-                  size={22}
-                  color={colors.onSecondaryContainer}
-                />
-              </View>
-              <View style={styles.qrCopy}>
-                <Text variant="titleSmall" style={styles.qrTitle}>
-                  QR pass scanning
-                </Text>
-                <Text variant="bodySmall" style={styles.qrSubtitle}>
-                  Camera QR scanning is not configured in this workspace. Use manual check-in above.
-                </Text>
-              </View>
-            </Panel>
           </View>
-        </View>
         </MotionFadeSlide>
       </ScrollView>
 
@@ -315,11 +326,11 @@ export default function CheckInScreen() {
   );
 }
 
-const createStyles = (palette: Palette) =>
+const createStyles = (palette: Palette, mode: ThemeMode) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: palette.background,
+      backgroundColor: "transparent",
     },
     summaryCard: {
       padding: 20,
@@ -340,12 +351,15 @@ const createStyles = (palette: Palette) =>
       width: 48,
       height: 48,
       borderRadius: 14,
-      backgroundColor: palette.primaryContainer,
+      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.22 : 0.12),
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: withAlpha(palette.primary, 0.28),
       alignItems: "center",
       justifyContent: "center",
     },
     summaryNumber: {
       color: palette.onSurface,
+      fontWeight: "700",
       fontVariant: ["tabular-nums"],
     },
     summaryLabel: {
@@ -356,18 +370,11 @@ const createStyles = (palette: Palette) =>
       alignItems: "center",
       gap: 6,
       paddingHorizontal: 12,
-      paddingVertical: 6,
-      borderRadius: radius.pill,
-      backgroundColor: palette.successContainer,
-    },
-    openDot: {
-      width: 7,
-      height: 7,
-      borderRadius: 4,
-      backgroundColor: palette.success,
+      paddingVertical: 5,
     },
     openText: {
-      color: palette.onSuccessContainer,
+      color: mode === "dark" ? palette.success : palette.onSuccessContainer,
+      fontWeight: "600",
     },
     progressBlock: {
       gap: 8,
@@ -383,23 +390,22 @@ const createStyles = (palette: Palette) =>
     progressValue: {
       color: palette.onSurface,
       fontVariant: ["tabular-nums"],
+      fontWeight: "600",
     },
     progressBar: {
       height: 8,
       borderRadius: 4,
-      backgroundColor: palette.surfaceContainerHighest,
+      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.12 : 0.08),
     },
     errorBanner: {
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
       padding: 12,
-      borderRadius: radius.control,
-      backgroundColor: palette.errorContainer,
     },
     errorText: {
       flex: 1,
-      color: palette.onErrorContainer,
+      color: palette.error,
     },
     mainGrid: {
       gap: 20,
@@ -466,6 +472,7 @@ const createStyles = (palette: Palette) =>
     },
     currentName: {
       color: palette.onSurface,
+      fontWeight: "600",
     },
     currentMeta: {
       color: palette.onSurfaceVariant,
@@ -480,7 +487,7 @@ const createStyles = (palette: Palette) =>
       width: 40,
       height: 40,
       borderRadius: 12,
-      backgroundColor: palette.secondaryContainer,
+      backgroundColor: withAlpha(palette.secondary, mode === "dark" ? 0.22 : 0.12),
       alignItems: "center",
       justifyContent: "center",
     },
@@ -490,6 +497,7 @@ const createStyles = (palette: Palette) =>
     },
     qrTitle: {
       color: palette.onSurface,
+      fontWeight: "600",
     },
     qrSubtitle: {
       color: palette.onSurfaceVariant,

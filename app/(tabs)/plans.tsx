@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIndicator, Divider, ProgressBar, Text } from "react-native-paper";
 import { getPlans } from "../../src/backend";
@@ -13,8 +13,9 @@ import {
   useResponsiveLayout,
 } from "../../src/components";
 import { MembershipPlan } from "../../src/data";
+import { LiquidGlassSurface } from "../../src/liquid-glass";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
-import { createCommonStyles, m3Elevation, Palette, radius, ThemeMode } from "../../src/theme";
+import { createCommonStyles, Palette, radius, ThemeMode, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
 export default function PlansScreen() {
@@ -61,45 +62,61 @@ export default function PlansScreen() {
 
         {/* Hero Summary */}
         <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={10}>
-        <Panel style={styles.summary}>
-          <View style={styles.summaryItem}>
-            <View style={[styles.summaryIcon, { backgroundColor: colors.primaryContainer }]}>
-              <MaterialCommunityIcons
-                name="layers-outline"
-                size={22}
-                color={colors.onPrimaryContainer}
-              />
+          <Panel style={styles.summary}>
+            <View style={styles.summaryItem}>
+              <View
+                style={[
+                  styles.summaryIcon,
+                  {
+                    backgroundColor: withAlpha(colors.primary, mode === "dark" ? 0.22 : 0.12),
+                    borderColor: withAlpha(colors.primary, 0.28),
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="layers-outline"
+                  size={22}
+                  color={colors.primary}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="headlineSmall" style={styles.summaryValue} numberOfLines={1}>
+                  {plans.length}
+                </Text>
+                <Text variant="bodySmall" style={styles.summaryLabel} numberOfLines={1}>
+                  Active tiers
+                </Text>
+              </View>
             </View>
-            <View>
-              <Text variant="headlineSmall" style={styles.summaryValue}>
-                {plans.length}
-              </Text>
-              <Text variant="bodySmall" style={styles.summaryLabel}>
-                Active tiers
-              </Text>
-            </View>
-          </View>
 
-          <View style={styles.summaryDivider} />
+            <View style={styles.summaryDivider} />
 
-          <View style={styles.summaryItem}>
-            <View style={[styles.summaryIcon, { backgroundColor: colors.tertiaryContainer }]}>
-              <MaterialCommunityIcons
-                name="account-group-outline"
-                size={22}
-                color={colors.onTertiaryContainer}
-              />
+            <View style={styles.summaryItem}>
+              <View
+                style={[
+                  styles.summaryIcon,
+                  {
+                    backgroundColor: withAlpha(colors.tertiary, mode === "dark" ? 0.22 : 0.12),
+                    borderColor: withAlpha(colors.tertiary, 0.28),
+                  },
+                ]}
+              >
+                <MaterialCommunityIcons
+                  name="account-group-outline"
+                  size={22}
+                  color={colors.tertiary}
+                />
+              </View>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text variant="headlineSmall" style={styles.summaryValue} numberOfLines={1}>
+                  {totalMembers}
+                </Text>
+                <Text variant="bodySmall" style={styles.summaryLabel} numberOfLines={1}>
+                  Enrolled members
+                </Text>
+              </View>
             </View>
-            <View>
-              <Text variant="headlineSmall" style={styles.summaryValue}>
-                {totalMembers}
-              </Text>
-              <Text variant="bodySmall" style={styles.summaryLabel}>
-                Enrolled members
-              </Text>
-            </View>
-          </View>
-        </Panel>
+          </Panel>
         </MotionFadeSlide>
 
         <View style={commonStyles.section}>
@@ -130,123 +147,113 @@ export default function PlansScreen() {
             </Panel>
           ) : (
             <MotionFadeSlide delay={100} duration={motionDuration.medium3} offset={12}>
-            <View style={[styles.planGrid, isWide && styles.planGridWide]}>
-              {plans.map((plan) => {
-                const ratio = totalMembers ? plan.members / totalMembers : 0;
-                const percent = Math.round(ratio * 100);
-                return (
-                  <Panel
-                    key={plan.id}
-                    style={[
-                      styles.planCard,
-                      plan.featured && styles.planCardFeatured,
-                      isDesktop && styles.planCardDesktop,
-                      isTablet && styles.planCardTablet,
-                    ]}
-                  >
-                    <View
+              <View style={[styles.planGrid, isWide && styles.planGridWide]}>
+                {plans.map((plan) => {
+                  const ratio = totalMembers ? plan.members / totalMembers : 0;
+                  const percent = Math.round(ratio * 100);
+                  return (
+                    <Panel
+                      key={plan.id}
                       style={[
-                        styles.planHeader,
-                        plan.featured && styles.planHeaderFeatured,
+                        styles.planCard,
+                        plan.featured && styles.planCardFeatured,
+                        isDesktop && styles.planCardDesktop,
+                        isTablet && styles.planCardTablet,
                       ]}
                     >
-                      <View style={styles.planHeaderTop}>
-                        <View
-                          style={[
-                            styles.planIcon,
-                            plan.featured && styles.planIconFeatured,
-                          ]}
-                        >
-                          <MaterialCommunityIcons
-                            name={plan.icon}
-                            size={22}
-                            color={plan.featured ? colors.onPrimary : colors.primary}
-                          />
-                        </View>
-                        {plan.featured ? (
-                          <View style={styles.popularBadge}>
-                            <MaterialCommunityIcons
-                              name="star"
-                              size={12}
-                              color={colors.onPrimary}
-                            />
-                            <Text variant="labelSmall" style={styles.popularText}>
-                              Most popular
-                            </Text>
-                          </View>
-                        ) : null}
-                      </View>
-
-                      <Text
-                        variant="titleLarge"
-                        style={[styles.planName, plan.featured && styles.planNameFeatured]}
-                      >
-                        {plan.name}
-                      </Text>
-                      <Text
-                        variant="bodySmall"
+                      <View
                         style={[
-                          styles.planDescription,
-                          plan.featured && styles.planDescriptionFeatured,
+                          styles.planHeader,
+                          plan.featured && styles.planHeaderFeatured,
                         ]}
                       >
-                        {plan.description}
-                      </Text>
+                        <View style={styles.planHeaderTop}>
+                          <View
+                            style={[
+                              styles.planIcon,
+                              plan.featured && styles.planIconFeatured,
+                            ]}
+                          >
+                            <MaterialCommunityIcons
+                              name={plan.icon}
+                              size={22}
+                              color={plan.featured ? colors.onPrimary : colors.primary}
+                            />
+                          </View>
+                          {plan.featured ? (
+                            <LiquidGlassSurface
+                              effect="clear"
+                              borderRadius={radius.pill}
+                              tintColor={colors.primary}
+                              style={styles.popularBadge}
+                            >
+                              <MaterialCommunityIcons
+                                name="star"
+                                size={12}
+                                color={colors.onPrimary}
+                              />
+                              <Text variant="labelSmall" style={styles.popularText}>
+                                Most popular
+                              </Text>
+                            </LiquidGlassSurface>
+                          ) : null}
+                        </View>
 
-                      <View style={styles.priceRow}>
-                        <Text
-                          variant="headlineLarge"
-                          style={[styles.price, plan.featured && styles.priceFeatured]}
-                        >
-                          {plan.price}
+                        <Text variant="titleLarge" style={styles.planName}>
+                          {plan.name}
                         </Text>
-                        <Text
-                          variant="bodyMedium"
-                          style={[styles.period, plan.featured && styles.periodFeatured]}
-                        >
-                          {plan.period}
+                        <Text variant="bodySmall" style={styles.planDescription}>
+                          {plan.description}
                         </Text>
-                      </View>
-                    </View>
 
-                    <View style={styles.planBody}>
-                      <View style={styles.enrollmentBox}>
-                        <View style={styles.enrollmentTop}>
-                          <Text variant="labelMedium" style={styles.enrollmentLabel}>
-                            Enrolled members
+                        <View style={styles.priceRow}>
+                          <Text variant="headlineLarge" style={styles.price}>
+                            {plan.price}
                           </Text>
-                          <Text variant="labelMedium" style={styles.enrollmentCount}>
-                            {plan.members} ({percent}%)
+                          <Text variant="bodyMedium" style={styles.period}>
+                            {plan.period}
                           </Text>
                         </View>
-                        <ProgressBar
-                          progress={ratio}
-                          color={plan.featured ? colors.primary : colors.secondary}
-                          style={styles.enrollmentBar}
-                        />
                       </View>
 
-                      <Divider style={styles.featureDivider} />
-
-                      <View style={styles.featureList}>
-                        {plan.features.map((feature) => (
-                          <View key={feature} style={styles.featureRow}>
-                            <MaterialCommunityIcons
-                              name="check-circle"
-                              size={18}
-                              color={plan.featured ? colors.primary : colors.tertiary}
-                            />
-                            <Text variant="bodyMedium" style={styles.featureText}>
-                              {feature}
+                      <View style={styles.planBody}>
+                        <View style={styles.enrollmentBox}>
+                          <View style={styles.enrollmentTop}>
+                            <Text variant="labelMedium" style={styles.enrollmentLabel}>
+                              Enrolled members
+                            </Text>
+                            <Text variant="labelMedium" style={styles.enrollmentCount}>
+                              {plan.members} ({percent}%)
                             </Text>
                           </View>
-                        ))}
+                          <ProgressBar
+                            progress={ratio}
+                            color={plan.featured ? colors.primary : colors.secondary}
+                            style={styles.enrollmentBar}
+                          />
+                        </View>
+
+                        <Divider style={styles.featureDivider} />
+
+                        <View style={styles.featureList}>
+                          {plan.features.map((feature) => (
+                            <View key={feature} style={styles.featureRow}>
+                              <MaterialCommunityIcons
+                                name="check-circle"
+                                size={18}
+                                color={plan.featured ? colors.primary : colors.success}
+                              />
+                              <Text variant="bodyMedium" style={styles.featureText}>
+                                {feature}
+                              </Text>
+                            </View>
+                          ))}
+                        </View>
                       </View>
-                    </View>
-                  </Panel>
-                );
-              })}
-            </View>
+                    </Panel>
+                  );
+                })}
+              </View>
             </MotionFadeSlide>
           )}
         </View>
@@ -270,7 +277,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: palette.background,
+      backgroundColor: "transparent",
     },
     summary: {
       flexDirection: "row",
@@ -280,26 +287,29 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     summaryItem: {
       flex: 1,
+      minWidth: 0,
       flexDirection: "row",
       alignItems: "center",
-      gap: 14,
+      gap: 12,
     },
     summaryIcon: {
       width: 46,
       height: 46,
       borderRadius: 14,
+      borderWidth: StyleSheet.hairlineWidth,
       alignItems: "center",
       justifyContent: "center",
     },
     summaryValue: {
       color: palette.onSurface,
+      fontWeight: "700",
       fontVariant: ["tabular-nums"],
     },
     summaryLabel: {
       color: palette.onSurfaceVariant,
     },
     summaryDivider: {
-      width: 1,
+      width: StyleSheet.hairlineWidth,
       height: 40,
       backgroundColor: palette.outlineVariant,
     },
@@ -320,9 +330,9 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       borderRadius: radius.card,
     },
     planCardFeatured: {
-      borderColor: palette.primary,
+      borderColor: withAlpha(palette.primary, 0.6),
+      ...(Platform.OS === "web" ? { borderTopColor: withAlpha(palette.primary, 0.72) } : undefined),
       borderWidth: 1.5,
-      ...m3Elevation(mode, 2),
     },
     planCardDesktop: {
       flex: 1,
@@ -334,11 +344,11 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     planHeader: {
       padding: 20,
-      backgroundColor: palette.surfaceContainerLow,
+      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.04 : 0.025),
       gap: 8,
     },
     planHeaderFeatured: {
-      backgroundColor: palette.primaryContainer,
+      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.18 : 0.08),
     },
     planHeaderTop: {
       flexDirection: "row",
@@ -349,8 +359,8 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     planIcon: {
       width: 44,
       height: 44,
-      borderRadius: 12,
-      backgroundColor: palette.surfaceContainerLowest,
+      borderRadius: 13,
+      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.2 : 0.1),
       alignItems: "center",
       justifyContent: "center",
     },
@@ -363,25 +373,18 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       gap: 4,
       paddingHorizontal: 10,
       paddingVertical: 5,
-      borderRadius: radius.pill,
-      backgroundColor: palette.primary,
     },
     popularText: {
       color: palette.onPrimary,
+      fontWeight: "600",
     },
     planName: {
       color: palette.onSurface,
-    },
-    planNameFeatured: {
-      color: palette.onPrimaryContainer,
+      fontWeight: "600",
     },
     planDescription: {
       color: palette.onSurfaceVariant,
       lineHeight: 18,
-    },
-    planDescriptionFeatured: {
-      color: palette.onPrimaryContainer,
-      opacity: 0.85,
     },
     priceRow: {
       flexDirection: "row",
@@ -391,17 +394,11 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     price: {
       color: palette.onSurface,
+      fontWeight: "700",
       fontVariant: ["tabular-nums"],
-    },
-    priceFeatured: {
-      color: palette.onPrimaryContainer,
     },
     period: {
       color: palette.onSurfaceVariant,
-    },
-    periodFeatured: {
-      color: palette.onPrimaryContainer,
-      opacity: 0.85,
     },
     planBody: {
       padding: 20,
@@ -421,12 +418,13 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     enrollmentCount: {
       color: palette.onSurface,
+      fontWeight: "600",
       fontVariant: ["tabular-nums"],
     },
     enrollmentBar: {
       height: 6,
       borderRadius: 3,
-      backgroundColor: palette.surfaceContainerHighest,
+      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.12 : 0.08),
     },
     featureDivider: {
       backgroundColor: palette.outlineVariant,

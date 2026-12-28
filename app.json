@@ -6,11 +6,16 @@
     "version": "1.0.0",
     "orientation": "portrait",
     "userInterfaceStyle": "automatic",
+    "icon": "./assets/pulse-club-icon.png",
     "android": {
       "package": "com.pulseclub.app",
       "adaptiveIcon": {
-        "backgroundColor": "#F8F9FC"
+        "foregroundImage": "./assets/pulse-club-icon-foreground.png",
+        "backgroundColor": "#B10A0E"
       }
+    },
+    "web": {
+      "favicon": "./assets/pulse-club-icon.png"
     },
     "plugins": [
       "expo-router",

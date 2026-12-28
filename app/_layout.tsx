@@ -1,8 +1,8 @@
 import { Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import { Roboto_400Regular } from "@expo-google-fonts/roboto/400Regular";
-import { Roboto_500Medium } from "@expo-google-fonts/roboto/500Medium";
-import { Roboto_700Bold } from "@expo-google-fonts/roboto/700Bold";
+import { GoogleSans_400Regular } from "@expo-google-fonts/google-sans/400Regular";
+import { GoogleSans_500Medium } from "@expo-google-fonts/google-sans/500Medium";
+import { GoogleSans_700Bold } from "@expo-google-fonts/google-sans/700Bold";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFonts } from "expo-font";
 import { View } from "react-native";
@@ -23,9 +23,9 @@ export default function RootLayout() {
 function ThemedNavigation() {
   const { colors, mode, paperTheme } = useAppTheme();
   const [fontsLoaded, fontError] = useFonts({
-    Roboto_400Regular,
-    Roboto_500Medium,
-    Roboto_700Bold,
+    GoogleSans_400Regular,
+    GoogleSans_500Medium,
+    GoogleSans_700Bold,
   });
 
   if (fontError) throw fontError;
@@ -58,7 +58,7 @@ function ThemedNavigation() {
         screenOptions={{
           headerShown: false,
           animation: "fade_from_bottom",
-          animationDuration: 250,
+          animationDuration: 260,
           contentStyle: { backgroundColor: colors.background },
         }}
       >

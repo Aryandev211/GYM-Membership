@@ -1,12 +1,10 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useState } from "react";
-import { ScrollView, StyleSheet, View } from "react-native";
+import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
   ActivityIndicator,
-  Button,
-  Chip,
   DataTable,
   Dialog,
   Portal,
@@ -33,8 +31,23 @@ import {
   useResponsiveLayout,
 } from "../../src/components";
 import { Member, MembershipPlan } from "../../src/data";
+import {
+  LiquidGlassButton,
+  LiquidGlassChip,
+  LiquidGlassContainer,
+  LiquidGlassSurface,
+} from "../../src/liquid-glass";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
-import { createCommonStyles, m3Elevation, Palette, radius, ThemeMode, webBackdropBlur, withAlpha } from "../../src/theme";
+import {
+  createCommonStyles,
+  fontFamilies,
+  glassElevation,
+  Palette,
+  radius,
+  ThemeMode,
+  webBackdropBlur,
+  withAlpha,
+} from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
 const filters = ["All", "Active", "Due soon", "Expired"] as const;
@@ -66,6 +79,11 @@ export default function MembersScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [operationError, setOperationError] = useState<string | null>(null);
   const [snackbar, setSnackbar] = useState<string | null>(null);
+
+  const inputTheme = useMemo(
+    () => ({ colors: { background: colors.surfaceContainerLowest } }),
+    [colors.surfaceContainerLowest],
+  );
 
   const refresh = useCallback(async () => {
     setLoading(true);
@@ -206,45 +224,39 @@ export default function MembersScreen() {
           title="Members"
           subtitle={`${members.length} ${members.length === 1 ? "member" : "members"} enrolled in Pulse Club.`}
           action={
-            <Button
+            <LiquidGlassButton
               accessibilityLabel="Manage members"
               icon="account-cog-outline"
-              mode="contained"
+              variant="primary"
+              size="small"
               onPress={() => setShowManageDialog(true)}
-              style={styles.addBtn}
             >
               {isMobile ? "Manage" : "Manage members"}
-            </Button>
+            </LiquidGlassButton>
           }
         />
 
         {/* Toolbar */}
         <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={8}>
-        <View style={styles.toolbar}>
-          <SearchField value={query} onChangeText={setQuery} />
-          <ScrollView
-            horizontal
-            showsHorizontalScrollIndicator={false}
-            contentContainerStyle={styles.filters}
-          >
-            {filters.map((item) => {
-              const selected = filter === item;
-              return (
-                <Chip
-                  key={item}
-                  selected={selected}
-                  showSelectedCheck={false}
-                  mode={selected ? "flat" : "outlined"}
-                  onPress={() => setFilter(item)}
-                  style={[styles.filterChip, selected && styles.filterChipSelected]}
-                  textStyle={selected ? styles.filterChipTextSelected : styles.filterChipText}
-                >
-                  {item} · {filterCounts[item]}
-                </Chip>
-              );
-            })}
-          </ScrollView>
-        </View>
+          <View style={styles.toolbar}>
+            <SearchField value={query} onChangeText={setQuery} />
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={styles.filters}
+            >
+              <LiquidGlassContainer spacing={8} style={styles.filterGroup}>
+                {filters.map((item) => (
+                  <LiquidGlassChip
+                    key={item}
+                    label={`${item} · ${filterCounts[item]}`}
+                    selected={filter === item}
+                    onPress={() => setFilter(item)}
+                  />
+                ))}
+              </LiquidGlassContainer>
+            </ScrollView>
+          </View>
         </MotionFadeSlide>
 
         <View style={styles.listHeader}>
@@ -295,95 +307,100 @@ export default function MembersScreen() {
           </Panel>
         ) : showTable ? (
           <MotionFadeSlide delay={90} duration={motionDuration.medium3} offset={10}>
-          <Panel style={styles.tablePanel}>
-            <DataTable>
-              <DataTable.Header style={styles.tableHeader}>
-                <DataTable.Title style={styles.colMember}>Member</DataTable.Title>
-                <DataTable.Title style={styles.colPlan}>Plan</DataTable.Title>
-                <DataTable.Title style={styles.colStatus}>Status</DataTable.Title>
-                <DataTable.Title style={styles.colVisit}>Last visit</DataTable.Title>
-                <DataTable.Title numeric style={styles.colBilling}>
-                  Next billing
-                </DataTable.Title>
-              </DataTable.Header>
+            <Panel style={styles.tablePanel}>
+              <DataTable>
+                <DataTable.Header style={styles.tableHeader}>
+                  <DataTable.Title style={styles.colMember}>Member</DataTable.Title>
+                  <DataTable.Title style={styles.colPlan}>Plan</DataTable.Title>
+                  <DataTable.Title style={styles.colStatus}>Status</DataTable.Title>
+                  <DataTable.Title style={styles.colVisit}>Last visit</DataTable.Title>
+                  <DataTable.Title numeric style={styles.colBilling}>
+                    Next billing
+                  </DataTable.Title>
+                </DataTable.Header>
 
-              {filteredMembers.map((member) => (
-                <DataTable.Row key={member.id} style={styles.tableRow}>
-                  <DataTable.Cell style={styles.colMember}>
-                    <View style={styles.tableMemberCell}>
-                      <Avatar initials={member.initials} color={member.color} size={36} />
-                      <View style={styles.tableMemberCopy}>
-                        <Text variant="titleSmall" numberOfLines={1} style={styles.memberName}>
-                          {member.name}
-                        </Text>
-                        <Text variant="bodySmall" numberOfLines={1} style={styles.memberEmail}>
-                          {member.email}
-                        </Text>
+                {filteredMembers.map((member) => (
+                  <DataTable.Row
+                    key={member.id}
+                    style={styles.tableRow}
+                    onPress={() => openMemberActions(member)}
+                  >
+                    <DataTable.Cell style={styles.colMember}>
+                      <View style={styles.tableMemberCell}>
+                        <Avatar initials={member.initials} color={member.color} size={36} />
+                        <View style={styles.tableMemberCopy}>
+                          <Text variant="titleSmall" numberOfLines={1} style={styles.memberName}>
+                            {member.name}
+                          </Text>
+                          <Text variant="bodySmall" numberOfLines={1} style={styles.memberEmail}>
+                            {member.email}
+                          </Text>
+                        </View>
                       </View>
-                    </View>
-                  </DataTable.Cell>
-                  <DataTable.Cell style={styles.colPlan}>
-                    <Text variant="bodyMedium" style={styles.cellText}>
-                      {member.plan}
-                    </Text>
-                  </DataTable.Cell>
-                  <DataTable.Cell style={styles.colStatus}>
-                    <StatusBadge status={member.status} />
-                  </DataTable.Cell>
-                  <DataTable.Cell style={styles.colVisit}>
-                    <Text variant="bodySmall" style={styles.cellMuted}>
-                      {member.lastVisit}
-                    </Text>
-                  </DataTable.Cell>
-                  <DataTable.Cell numeric style={styles.colBilling}>
-                    <Text variant="bodySmall" style={styles.cellText}>
-                      {member.nextBilling}
-                    </Text>
-                  </DataTable.Cell>
-                </DataTable.Row>
-              ))}
-            </DataTable>
-          </Panel>
+                    </DataTable.Cell>
+                    <DataTable.Cell style={styles.colPlan}>
+                      <Text variant="bodyMedium" style={styles.cellText}>
+                        {member.plan}
+                      </Text>
+                    </DataTable.Cell>
+                    <DataTable.Cell style={styles.colStatus}>
+                      <StatusBadge status={member.status} />
+                    </DataTable.Cell>
+                    <DataTable.Cell style={styles.colVisit}>
+                      <Text variant="bodySmall" style={styles.cellMuted}>
+                        {member.lastVisit}
+                      </Text>
+                    </DataTable.Cell>
+                    <DataTable.Cell numeric style={styles.colBilling}>
+                      <Text variant="bodySmall" style={styles.cellText}>
+                        {member.nextBilling}
+                      </Text>
+                    </DataTable.Cell>
+                  </DataTable.Row>
+                ))}
+              </DataTable>
+            </Panel>
           </MotionFadeSlide>
         ) : (
           <MotionFadeSlide delay={90} duration={motionDuration.medium3} offset={10}>
-          <View style={styles.cardList}>
-            {filteredMembers.map((member) => (
-              <Panel key={member.id} style={styles.memberCard}>
-                <MemberRow
-                  member={member}
-                  showEmail
-                  trailing={<StatusBadge status={member.status} />}
-                />
-                <View style={styles.cardMetaRow}>
-                  <View style={styles.cardMetaItem}>
-                    <Text variant="labelSmall" style={styles.cardMetaLabel}>
-                      Plan
-                    </Text>
-                    <Text variant="bodySmall" style={styles.cardMetaValue}>
-                      {member.plan}
-                    </Text>
+            <View style={styles.cardList}>
+              {filteredMembers.map((member) => (
+                <Panel key={member.id} style={styles.memberCard}>
+                  <MemberRow
+                    member={member}
+                    showEmail
+                    onPress={() => openMemberActions(member)}
+                    trailing={<StatusBadge status={member.status} />}
+                  />
+                  <View style={styles.cardMetaRow}>
+                    <View style={styles.cardMetaItem}>
+                      <Text variant="labelSmall" style={styles.cardMetaLabel}>
+                        Plan
+                      </Text>
+                      <Text variant="bodySmall" numberOfLines={1} style={styles.cardMetaValue}>
+                        {member.plan}
+                      </Text>
+                    </View>
+                    <View style={styles.cardMetaItem}>
+                      <Text variant="labelSmall" style={styles.cardMetaLabel}>
+                        Last visit
+                      </Text>
+                      <Text variant="bodySmall" numberOfLines={1} style={styles.cardMetaValue}>
+                        {member.lastVisit}
+                      </Text>
+                    </View>
+                    <View style={[styles.cardMetaItem, { alignItems: "flex-end" }]}>
+                      <Text variant="labelSmall" style={styles.cardMetaLabel}>
+                        Next billing
+                      </Text>
+                      <Text variant="bodySmall" numberOfLines={1} style={styles.cardMetaValue}>
+                        {member.nextBilling}
+                      </Text>
+                    </View>
                   </View>
-                  <View style={styles.cardMetaItem}>
-                    <Text variant="labelSmall" style={styles.cardMetaLabel}>
-                      Last visit
-                    </Text>
-                    <Text variant="bodySmall" style={styles.cardMetaValue}>
-                      {member.lastVisit}
-                    </Text>
-                  </View>
-                  <View style={[styles.cardMetaItem, { alignItems: "flex-end" }]}>
-                    <Text variant="labelSmall" style={styles.cardMetaLabel}>
-                      Next billing
-                    </Text>
-                    <Text variant="bodySmall" style={styles.cardMetaValue}>
-                      {member.nextBilling}
-                    </Text>
-                  </View>
-                </View>
-              </Panel>
-            ))}
-          </View>
+                </Panel>
+              ))}
+            </View>
           </MotionFadeSlide>
         )}
 
@@ -405,19 +422,20 @@ export default function MembersScreen() {
           onDismiss={() => setShowManageDialog(false)}
           style={styles.dialog}
         >
-          <Dialog.Icon icon="account-cog-outline" />
+          <Dialog.Icon icon="account-cog-outline" color={colors.primary} />
           <Dialog.Title style={styles.dialogTitle}>Manage members</Dialog.Title>
           <Dialog.Content style={styles.manageContent}>
-            <Button
+            <LiquidGlassButton
               icon="account-plus-outline"
-              mode="contained"
+              variant="primary"
+              fullWidth
               onPress={() => {
                 setShowManageDialog(false);
                 openAddDialog();
               }}
             >
               Add member
-            </Button>
+            </LiquidGlassButton>
             {members.length ? (
               <ScrollView
                 style={styles.manageList}
@@ -437,13 +455,13 @@ export default function MembersScreen() {
                         {member.plan} · {member.status}
                       </Text>
                     </View>
-                    <Button
-                      compact
-                      mode="outlined"
+                    <LiquidGlassButton
+                      variant="tinted"
+                      size="small"
                       onPress={() => openMemberActions(member)}
                     >
                       Manage
-                    </Button>
+                    </LiquidGlassButton>
                   </View>
                 ))}
               </ScrollView>
@@ -454,7 +472,9 @@ export default function MembersScreen() {
             )}
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setShowManageDialog(false)}>Done</Button>
+            <LiquidGlassButton variant="ghost" size="small" onPress={() => setShowManageDialog(false)}>
+              Done
+            </LiquidGlassButton>
           </Dialog.Actions>
         </Dialog>
 
@@ -463,7 +483,7 @@ export default function MembersScreen() {
           onDismiss={() => setManagedMember(null)}
           style={styles.dialog}
         >
-          <Dialog.Icon icon="account-cog-outline" />
+          <Dialog.Icon icon="account-cog-outline" color={colors.primary} />
           <Dialog.Title style={styles.dialogTitle}>
             {managedMember?.name ?? "Manage member"}
           </Dialog.Title>
@@ -476,29 +496,31 @@ export default function MembersScreen() {
                 {operationError}
               </Text>
             ) : null}
-            <Button
+            <LiquidGlassButton
               icon="account-edit-outline"
-              mode="outlined"
+              variant="glass"
+              fullWidth
               disabled={saving}
               onPress={() => {
                 if (managedMember) openEditDialog(managedMember);
               }}
             >
               Update details
-            </Button>
-            <Button
+            </LiquidGlassButton>
+            <LiquidGlassButton
               icon="calendar-refresh"
-              mode="outlined"
+              variant="tinted"
+              fullWidth
               disabled={saving}
               loading={saving}
               onPress={() => void renewSelectedMember()}
             >
               Renew for 30 days
-            </Button>
-            <Button
+            </LiquidGlassButton>
+            <LiquidGlassButton
               icon="delete-outline"
-              mode="outlined"
-              textColor={colors.error}
+              variant="danger"
+              fullWidth
               disabled={saving}
               onPress={() => {
                 setOperationError(null);
@@ -506,10 +528,12 @@ export default function MembersScreen() {
               }}
             >
               Remove member
-            </Button>
+            </LiquidGlassButton>
           </Dialog.Content>
           <Dialog.Actions>
-            <Button onPress={() => setManagedMember(null)}>Done</Button>
+            <LiquidGlassButton variant="ghost" size="small" onPress={() => setManagedMember(null)}>
+              Done
+            </LiquidGlassButton>
           </Dialog.Actions>
         </Dialog>
 
@@ -518,7 +542,7 @@ export default function MembersScreen() {
           onDismiss={() => setShowDeleteConfirm(false)}
           style={styles.dialog}
         >
-          <Dialog.Title>Remove member?</Dialog.Title>
+          <Dialog.Title style={styles.dialogTitleLeft}>Remove member?</Dialog.Title>
           <Dialog.Content style={styles.dialogContent}>
             <Text variant="bodyMedium" style={styles.manageMemberMeta}>
               Remove {managedMember?.name ?? "this member"} and permanently delete their check-in history?
@@ -529,18 +553,24 @@ export default function MembersScreen() {
               </Text>
             ) : null}
           </Dialog.Content>
-          <Dialog.Actions>
-            <Button disabled={saving} onPress={() => setShowDeleteConfirm(false)}>
+          <Dialog.Actions style={styles.dialogActionsRow}>
+            <LiquidGlassButton
+              variant="ghost"
+              size="small"
+              disabled={saving}
+              onPress={() => setShowDeleteConfirm(false)}
+            >
               Cancel
-            </Button>
-            <Button
-              textColor={colors.error}
+            </LiquidGlassButton>
+            <LiquidGlassButton
+              variant="danger"
+              size="small"
               disabled={saving}
               loading={saving}
               onPress={() => void removeSelectedMember()}
             >
               Remove
-            </Button>
+            </LiquidGlassButton>
           </Dialog.Actions>
         </Dialog>
 
@@ -552,7 +582,10 @@ export default function MembersScreen() {
           }}
           style={styles.dialog}
         >
-          <Dialog.Icon icon={editingMemberId ? "account-edit-outline" : "account-plus-outline"} />
+          <Dialog.Icon
+            icon={editingMemberId ? "account-edit-outline" : "account-plus-outline"}
+            color={colors.primary}
+          />
           <Dialog.Title style={styles.dialogTitle}>
             {editingMemberId ? "Update member" : "Add a member"}
           </Dialog.Title>
@@ -560,79 +593,83 @@ export default function MembersScreen() {
             <TextInput
               label="Full name"
               mode="outlined"
+              theme={inputTheme}
               value={memberName}
               onChangeText={setMemberName}
               autoComplete="name"
               left={<TextInput.Icon icon="account-outline" />}
+              style={styles.dialogInput}
               outlineStyle={styles.inputOutline}
             />
             <TextInput
               label="Email address"
               mode="outlined"
+              theme={inputTheme}
               value={memberEmail}
               onChangeText={setMemberEmail}
               autoCapitalize="none"
               keyboardType="email-address"
               autoComplete="email"
               left={<TextInput.Icon icon="email-outline" />}
+              style={styles.dialogInput}
               outlineStyle={styles.inputOutline}
             />
             <Text variant="labelLarge" style={styles.planLabel}>
               Membership plan
             </Text>
-            <View style={styles.planChoices}>
-              {plans.map((plan) => {
-                const selected = selectedPlanId === plan.id;
-                return (
-                  <Chip
-                    key={plan.id}
-                    selected={selected}
-                    showSelectedCheck={false}
-                    mode={selected ? "flat" : "outlined"}
-                    onPress={() => setSelectedPlanId(plan.id)}
-                    style={[styles.planChip, selected && styles.filterChipSelected]}
-                    textStyle={selected ? styles.filterChipTextSelected : styles.filterChipText}
-                  >
-                    {plan.name} · {plan.price}
-                  </Chip>
-                );
-              })}
+            <LiquidGlassContainer spacing={8} style={styles.planChoices}>
+              {plans.map((plan) => (
+                <LiquidGlassChip
+                  key={plan.id}
+                  label={`${plan.name} · ${plan.price}`}
+                  selected={selectedPlanId === plan.id}
+                  onPress={() => setSelectedPlanId(plan.id)}
+                />
+              ))}
               {!plans.length ? (
                 <Text variant="bodySmall" style={styles.noPlansText}>
                   Add a plan in Supabase before creating a member.
                 </Text>
               ) : null}
-            </View>
+            </LiquidGlassContainer>
             {formError ? (
-              <View style={styles.formErrorBox}>
+              <LiquidGlassSurface
+                effect="clear"
+                borderRadius={radius.small}
+                tintColor={withAlpha(colors.error, mode === "dark" ? 0.22 : 0.12)}
+                style={[styles.formErrorBox, { borderColor: withAlpha(colors.error, 0.35) }]}
+              >
                 <MaterialCommunityIcons
                   name="alert-circle-outline"
                   size={16}
-                  color={colors.onErrorContainer}
+                  color={colors.error}
                 />
                 <Text variant="bodySmall" style={styles.formError}>
                   {formError}
                 </Text>
-              </View>
+              </LiquidGlassSurface>
             ) : null}
           </Dialog.Content>
-          <Dialog.Actions>
-            <Button
+          <Dialog.Actions style={styles.dialogActionsRow}>
+            <LiquidGlassButton
+              variant="ghost"
+              size="small"
               onPress={() => {
                 setShowAddModal(false);
                 setEditingMemberId(null);
               }}
             >
               Cancel
-            </Button>
-            <Button
-              mode="contained"
+            </LiquidGlassButton>
+            <LiquidGlassButton
+              variant="primary"
+              size="small"
               disabled={saving || !plans.length}
               loading={saving}
               onPress={() => void saveMember()}
             >
               {editingMemberId ? "Save changes" : "Save member"}
-            </Button>
+            </LiquidGlassButton>
           </Dialog.Actions>
         </Dialog>
       </Portal>
@@ -653,32 +690,18 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: palette.background,
-    },
-    addBtn: {
-      borderRadius: radius.pill,
+      backgroundColor: "transparent",
     },
     toolbar: {
       gap: 12,
     },
     filters: {
-      gap: 8,
       paddingRight: 16,
     },
-    filterChip: {
-      backgroundColor: palette.surfaceContainerLowest,
-      borderColor: palette.outlineVariant,
-    },
-    filterChipSelected: {
-      backgroundColor: palette.secondaryContainer,
-      borderColor: "transparent",
-    },
-    filterChipText: {
-      color: palette.onSurfaceVariant,
-    },
-    filterChipTextSelected: {
-      color: palette.onSecondaryContainer,
-      fontFamily: "Roboto_500Medium",
+    filterGroup: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
     },
     listHeader: {
       flexDirection: "row",
@@ -687,6 +710,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     listTitle: {
       color: palette.onSurface,
+      fontWeight: "600",
     },
     listCount: {
       color: palette.onSurfaceVariant,
@@ -700,7 +724,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       padding: 0,
     },
     tableHeader: {
-      backgroundColor: palette.surfaceContainerLow,
+      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.05 : 0.03),
       borderBottomColor: palette.outlineVariant,
     },
     tableRow: {
@@ -735,6 +759,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     memberName: {
       color: palette.onSurface,
+      fontWeight: "600",
     },
     memberEmail: {
       color: palette.onSurfaceVariant,
@@ -762,13 +787,15 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     cardMetaItem: {
       gap: 2,
       flex: 1,
+      minWidth: 0,
     },
     cardMetaLabel: {
       color: palette.onSurfaceVariant,
     },
     cardMetaValue: {
       color: palette.onSurface,
-      fontFamily: "Roboto_500Medium",
+      fontFamily: fontFamilies.medium,
+      fontWeight: "600",
     },
     note: {
       flexDirection: "row",
@@ -784,24 +811,39 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       width: "92%",
       maxWidth: 480,
       alignSelf: "center",
-      backgroundColor: withAlpha(palette.surfaceContainerHigh, mode === "dark" ? 0.94 : 0.96),
+      backgroundColor: palette.surfaceContainerLowest,
       borderRadius: radius.large,
-      borderWidth: StyleSheet.hairlineWidth,
+      borderWidth: Platform.OS === "web" ? StyleSheet.hairlineWidth : 1,
+      ...(Platform.OS === "web" ? { borderTopColor: palette.glassBorderTop } : undefined),
       borderColor: palette.outlineVariant,
-      ...m3Elevation(mode, 3),
-      ...webBackdropBlur(20),
+      ...glassElevation(mode, 3),
+      ...webBackdropBlur(26),
     },
     dialogTitle: {
       textAlign: "center",
+      color: palette.onSurface,
+      fontWeight: "600",
+    },
+    dialogTitleLeft: {
+      color: palette.onSurface,
+      fontWeight: "600",
     },
     dialogContent: {
       gap: 14,
+    },
+    dialogActionsRow: {
+      gap: 8,
+      paddingHorizontal: 18,
+      paddingBottom: 16,
+    },
+    dialogInput: {
+      backgroundColor: palette.surfaceContainerLowest,
     },
     manageContent: {
       gap: 12,
     },
     manageList: {
-      maxHeight: 420,
+      maxHeight: 380,
     },
     manageMemberRow: {
       flexDirection: "row",
@@ -824,7 +866,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       paddingVertical: 12,
     },
     manageActions: {
-      gap: 12,
+      gap: 10,
     },
     operationError: {
       color: palette.error,
@@ -841,9 +883,6 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       flexWrap: "wrap",
       gap: 8,
     },
-    planChip: {
-      backgroundColor: palette.surfaceContainerLow,
-    },
     noPlansText: {
       color: palette.onSurfaceVariant,
     },
@@ -852,11 +891,9 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "center",
       gap: 8,
       padding: 10,
-      borderRadius: radius.small,
-      backgroundColor: palette.errorContainer,
     },
     formError: {
       flex: 1,
-      color: palette.onErrorContainer,
+      color: palette.error,
     },
   });

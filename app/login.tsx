@@ -10,17 +10,20 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  Button,
-  IconButton,
-  Surface,
   Text,
   TextInput,
 } from "react-native-paper";
 import { useAuth } from "../src/auth";
 import { BrandMark, useResponsiveLayout } from "../src/components";
+import {
+  LiquidGlassButton,
+  LiquidGlassCanvas,
+  LiquidGlassIconButton,
+  LiquidGlassSurface,
+} from "../src/liquid-glass";
 import { MotionFadeSlide, motionDuration } from "../src/motion";
 import { isSupabaseConfigured, requireSupabase } from "../src/supabase";
-import { m3Elevation, Palette, radius, ThemeMode } from "../src/theme";
+import { fontFamilies, Palette, radius, ThemeMode, withAlpha } from "../src/theme";
 import { useAppTheme } from "../src/theme-context";
 
 const highlights = [
@@ -73,176 +76,236 @@ export default function LoginScreen() {
       ? "This account is not authorized as a gym admin. Ask your project owner to grant gym-admin access."
       : null);
 
+  const inputTheme = useMemo(
+    () => ({ colors: { background: colors.surfaceContainerLowest } }),
+    [colors.surfaceContainerLowest],
+  );
+
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
-      <View style={styles.topBar}>
-        <View style={styles.topBarBrand}>
-          <BrandMark size={32} />
-          <Text variant="titleMedium" style={styles.topBarTitle}>
-            Pulse Club
-          </Text>
+    <LiquidGlassCanvas>
+      <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+        <View style={styles.topBar}>
+          <LiquidGlassSurface
+            effect="regular"
+            borderRadius={radius.pill}
+            elevationLevel={1}
+            style={styles.topBarBrandPill}
+          >
+            <BrandMark size={30} />
+            <Text variant="titleMedium" style={styles.topBarTitle}>
+              Pulse Club
+            </Text>
+          </LiquidGlassSurface>
+          <LiquidGlassIconButton
+            icon={mode === "dark" ? "white-balance-sunny" : "weather-night"}
+            size={40}
+            iconSize={20}
+            color={colors.onSurface}
+            accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} theme`}
+            onPress={toggleTheme}
+          />
         </View>
-        <IconButton
-          icon={mode === "dark" ? "white-balance-sunny" : "weather-night"}
-          size={22}
-          iconColor={colors.onSurfaceVariant}
-          accessibilityRole="button"
-          accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} theme`}
-          onPress={toggleTheme}
-        />
-      </View>
 
-      <KeyboardAvoidingView
-        style={styles.keyboardArea}
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
-      >
-        <ScrollView
-          contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
-          keyboardShouldPersistTaps="handled"
-          showsVerticalScrollIndicator={false}
+        <KeyboardAvoidingView
+          style={styles.keyboardArea}
+          behavior={Platform.OS === "ios" ? "padding" : undefined}
         >
-          <View style={[styles.layout, isDesktop && styles.layoutDesktop]}>
-            {isDesktop ? (
-              <MotionFadeSlide delay={40} duration={motionDuration.medium3} offset={14} style={{ flex: 1.05 }}>
-              <Surface elevation={0} style={styles.showcaseCard}>
-                <View style={styles.showcaseBadge}>
-                  <MaterialCommunityIcons
-                    name="shield-check-outline"
-                    size={16}
-                    color={colors.onPrimaryContainer}
-                  />
-                  <Text variant="labelSmall" style={styles.showcaseBadgeText}>
-                    ADMIN WORKSPACE
-                  </Text>
-                </View>
-
-                <Text variant="displaySmall" style={styles.showcaseTitle}>
-                  Run your club with clarity.
-                </Text>
-                <Text variant="bodyLarge" style={styles.showcaseSubtitle}>
-                  One workspace for members, daily attendance, and membership tiers — synced live with your club database.
-                </Text>
-
-                <View style={styles.highlightList}>
-                  {highlights.map((item) => (
-                    <View key={item.text} style={styles.highlightRow}>
-                      <View style={styles.highlightIcon}>
-                        <MaterialCommunityIcons
-                          name={item.icon}
-                          size={18}
-                          color={colors.primary}
-                        />
-                      </View>
-                      <Text variant="bodyMedium" style={styles.highlightText}>
-                        {item.text}
+          <ScrollView
+            contentContainerStyle={[styles.scrollContent, isDesktop && styles.scrollContentDesktop]}
+            keyboardShouldPersistTaps="handled"
+            showsVerticalScrollIndicator={false}
+          >
+            <View style={[styles.layout, isDesktop && styles.layoutDesktop]}>
+              {isDesktop ? (
+                <MotionFadeSlide delay={40} duration={motionDuration.medium3} offset={14} style={{ flex: 1.05 }}>
+                  <LiquidGlassSurface
+                    effect="regular"
+                    elevationLevel={2}
+                    borderRadius={radius.large}
+                    tintColor={withAlpha(colors.primary, mode === "dark" ? 0.16 : 0.08)}
+                    style={[
+                      styles.showcaseCard,
+                      { borderColor: withAlpha(colors.primary, mode === "dark" ? 0.32 : 0.18) },
+                    ]}
+                  >
+                    <LiquidGlassSurface
+                      effect="clear"
+                      borderRadius={radius.pill}
+                      tintColor={withAlpha(colors.primary, mode === "dark" ? 0.24 : 0.14)}
+                      style={styles.showcaseBadge}
+                    >
+                      <MaterialCommunityIcons
+                        name="shield-check-outline"
+                        size={16}
+                        color={colors.primary}
+                      />
+                      <Text variant="labelSmall" style={styles.showcaseBadgeText}>
+                        ADMIN WORKSPACE
                       </Text>
-                    </View>
-                  ))}
-                </View>
-              </Surface>
-              </MotionFadeSlide>
-            ) : null}
+                    </LiquidGlassSurface>
 
-            <MotionFadeSlide delay={isDesktop ? 110 : 40} duration={motionDuration.medium3} offset={14} style={isDesktop ? { flex: 1 } : undefined}>
-            <Surface elevation={0} style={[styles.formCard, isDesktop && styles.formCardDesktop]}>
-              {!isDesktop ? (
-                <View style={styles.mobileIntro}>
-                  <View style={styles.showcaseBadge}>
-                    <MaterialCommunityIcons
-                      name="lock-outline"
-                      size={14}
-                      color={colors.onPrimaryContainer}
-                    />
-                    <Text variant="labelSmall" style={styles.showcaseBadgeText}>
-                      SECURE ADMIN ACCESS
+                    <Text variant="displaySmall" style={styles.showcaseTitle}>
+                      Run your club with clarity.
                     </Text>
-                  </View>
-                </View>
+                    <Text variant="bodyLarge" style={styles.showcaseSubtitle}>
+                      One workspace for members, daily attendance, and membership tiers — synced live with your club database.
+                    </Text>
+
+                    <View style={styles.highlightList}>
+                      {highlights.map((item) => (
+                        <LiquidGlassSurface
+                          key={item.text}
+                          effect="clear"
+                          borderRadius={radius.medium}
+                          style={styles.highlightRow}
+                        >
+                          <View style={styles.highlightIcon}>
+                            <MaterialCommunityIcons
+                              name={item.icon}
+                              size={18}
+                              color={colors.primary}
+                            />
+                          </View>
+                          <Text variant="bodyMedium" style={styles.highlightText}>
+                            {item.text}
+                          </Text>
+                        </LiquidGlassSurface>
+                      ))}
+                    </View>
+                  </LiquidGlassSurface>
+                </MotionFadeSlide>
               ) : null}
 
-              <Text variant="headlineMedium" style={styles.formTitle}>
-                Sign in
-              </Text>
-              <Text variant="bodyMedium" style={styles.formSubtitle}>
-                Use your Pulse Club administrator account to continue.
-              </Text>
+              <MotionFadeSlide
+                delay={isDesktop ? 110 : 40}
+                duration={motionDuration.medium3}
+                offset={14}
+                style={isDesktop ? { flex: 1 } : undefined}
+              >
+                <LiquidGlassSurface
+                  effect="regular"
+                  elevationLevel={3}
+                  borderRadius={radius.large}
+                  style={[styles.formCard, isDesktop && styles.formCardDesktop]}
+                >
+                  {!isDesktop ? (
+                    <View style={styles.mobileIntro}>
+                      <LiquidGlassSurface
+                        effect="clear"
+                        borderRadius={radius.pill}
+                        tintColor={withAlpha(colors.primary, mode === "dark" ? 0.24 : 0.12)}
+                        style={styles.showcaseBadge}
+                      >
+                        <MaterialCommunityIcons
+                          name="lock-outline"
+                          size={14}
+                          color={colors.primary}
+                        />
+                        <Text variant="labelSmall" style={styles.showcaseBadgeText}>
+                          SECURE ADMIN ACCESS
+                        </Text>
+                      </LiquidGlassSurface>
+                    </View>
+                  ) : null}
 
-              <View style={styles.form}>
-                <TextInput
-                  label="Email address"
-                  mode="outlined"
-                  accessibilityLabel="Email"
-                  autoCapitalize="none"
-                  autoComplete="email"
-                  keyboardType="email-address"
-                  left={<TextInput.Icon icon="email-outline" />}
-                  onChangeText={setEmail}
-                  value={email}
-                  outlineStyle={styles.inputOutline}
-                />
-                <TextInput
-                  label="Password"
-                  mode="outlined"
-                  accessibilityLabel="Password"
-                  autoCapitalize="none"
-                  autoComplete="password"
-                  left={<TextInput.Icon icon="lock-outline" />}
-                  right={
-                    <TextInput.Icon
-                      icon={showPassword ? "eye-off-outline" : "eye-outline"}
-                      onPress={() => setShowPassword((current) => !current)}
+                  <Text variant="headlineMedium" style={styles.formTitle}>
+                    Sign in
+                  </Text>
+                  <Text variant="bodyMedium" style={styles.formSubtitle}>
+                    Use your Pulse Club administrator account to continue.
+                  </Text>
+
+                  <View style={styles.form}>
+                    <TextInput
+                      label="Email address"
+                      mode="outlined"
+                      theme={inputTheme}
+                      accessibilityLabel="Email"
+                      autoCapitalize="none"
+                      autoComplete="email"
+                      keyboardType="email-address"
+                      left={<TextInput.Icon icon="email-outline" />}
+                      onChangeText={setEmail}
+                      value={email}
+                      style={styles.input}
+                      outlineStyle={styles.inputOutline}
                     />
-                  }
-                  onChangeText={setPassword}
-                  onSubmitEditing={signIn}
-                  returnKeyType="go"
-                  secureTextEntry={!showPassword}
-                  value={password}
-                  outlineStyle={styles.inputOutline}
-                />
+                    <TextInput
+                      label="Password"
+                      mode="outlined"
+                      theme={inputTheme}
+                      accessibilityLabel="Password"
+                      autoCapitalize="none"
+                      autoComplete="password"
+                      left={<TextInput.Icon icon="lock-outline" />}
+                      right={
+                        <TextInput.Icon
+                          icon={showPassword ? "eye-off-outline" : "eye-outline"}
+                          onPress={() => setShowPassword((current) => !current)}
+                        />
+                      }
+                      onChangeText={setPassword}
+                      onSubmitEditing={signIn}
+                      returnKeyType="go"
+                      secureTextEntry={!showPassword}
+                      value={password}
+                      style={styles.input}
+                      outlineStyle={styles.inputOutline}
+                    />
 
-                {activeError ? (
-                  <View style={styles.errorBanner}>
+                    {activeError ? (
+                      <LiquidGlassSurface
+                        effect="clear"
+                        borderRadius={radius.control}
+                        tintColor={withAlpha(colors.error, mode === "dark" ? 0.22 : 0.12)}
+                        style={[
+                          styles.errorBanner,
+                          { borderColor: withAlpha(colors.error, 0.35) },
+                        ]}
+                      >
+                        <MaterialCommunityIcons
+                          name="alert-circle-outline"
+                          size={18}
+                          color={colors.error}
+                        />
+                        <Text variant="bodySmall" style={styles.errorText}>
+                          {activeError}
+                        </Text>
+                      </LiquidGlassSurface>
+                    ) : null}
+
+                    <View style={styles.submitWrap}>
+                      <LiquidGlassButton
+                        variant="primary"
+                        size="large"
+                        trailingIcon="arrow-right"
+                        fullWidth
+                        loading={busy}
+                        disabled={busy || !isSupabaseConfigured}
+                        onPress={signIn}
+                      >
+                        Continue to workspace
+                      </LiquidGlassButton>
+                    </View>
+                  </View>
+
+                  <View style={styles.footer}>
                     <MaterialCommunityIcons
-                      name="alert-circle-outline"
-                      size={18}
-                      color={colors.onErrorContainer}
+                      name="shield-check-outline"
+                      size={16}
+                      color={colors.onSurfaceVariant}
                     />
-                    <Text variant="bodySmall" style={styles.errorText}>
-                      {activeError}
+                    <Text variant="bodySmall" style={styles.footerText}>
+                      Protected by Supabase Authentication and role-based admin access.
                     </Text>
                   </View>
-                ) : null}
-
-                <Button
-                  mode="contained"
-                  icon="arrow-right"
-                  contentStyle={styles.submitContent}
-                  style={styles.submitButton}
-                  loading={busy}
-                  disabled={busy || !isSupabaseConfigured}
-                  onPress={signIn}
-                >
-                  Continue to workspace
-                </Button>
-              </View>
-
-              <View style={styles.footer}>
-                <MaterialCommunityIcons
-                  name="shield-check-outline"
-                  size={16}
-                  color={colors.onSurfaceVariant}
-                />
-                <Text variant="bodySmall" style={styles.footerText}>
-                  Protected by Supabase Authentication and role-based admin access.
-                </Text>
-              </View>
-            </Surface>
-            </MotionFadeSlide>
-          </View>
-        </ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
+                </LiquidGlassSurface>
+              </MotionFadeSlide>
+            </View>
+          </ScrollView>
+        </KeyboardAvoidingView>
+      </SafeAreaView>
+    </LiquidGlassCanvas>
   );
 }
 
@@ -250,24 +313,28 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
   StyleSheet.create({
     screen: {
       flex: 1,
-      backgroundColor: palette.background,
+      backgroundColor: "transparent",
     },
     topBar: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
       paddingHorizontal: 20,
-      paddingTop: 8,
+      paddingTop: 10,
       paddingBottom: 4,
     },
-    topBarBrand: {
+    topBarBrandPill: {
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
+      paddingVertical: 5,
+      paddingLeft: 6,
+      paddingRight: 14,
     },
     topBarTitle: {
       color: palette.onSurface,
-      fontFamily: "Roboto_500Medium",
+      fontFamily: fontFamilies.medium,
+      fontWeight: "600",
     },
     keyboardArea: {
       flex: 1,
@@ -296,8 +363,6 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     showcaseCard: {
       flex: 1.05,
-      backgroundColor: palette.primaryContainer,
-      borderRadius: radius.large,
       padding: 36,
       justifyContent: "center",
       gap: 18,
@@ -309,51 +374,46 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       gap: 6,
       paddingHorizontal: 12,
       paddingVertical: 6,
-      borderRadius: radius.pill,
-      backgroundColor: palette.surfaceContainerLowest,
     },
     showcaseBadgeText: {
-      color: palette.onPrimaryContainer,
+      color: palette.primary,
+      fontWeight: "600",
       letterSpacing: 0.6,
     },
     showcaseTitle: {
-      color: palette.onPrimaryContainer,
-      fontFamily: "Roboto_400Regular",
+      color: palette.onSurface,
+      fontFamily: fontFamilies.bold,
+      fontWeight: "700",
     },
     showcaseSubtitle: {
-      color: palette.onPrimaryContainer,
-      opacity: 0.85,
+      color: palette.onSurfaceVariant,
       lineHeight: 24,
     },
     highlightList: {
-      gap: 14,
-      marginTop: 12,
+      gap: 10,
+      marginTop: 10,
     },
     highlightRow: {
       flexDirection: "row",
       alignItems: "center",
       gap: 12,
+      padding: 10,
     },
     highlightIcon: {
-      width: 36,
-      height: 36,
-      borderRadius: 12,
-      backgroundColor: palette.surfaceContainerLowest,
+      width: 34,
+      height: 34,
+      borderRadius: 10,
+      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.22 : 0.12),
       alignItems: "center",
       justifyContent: "center",
     },
     highlightText: {
       flex: 1,
-      color: palette.onPrimaryContainer,
+      color: palette.onSurface,
     },
     formCard: {
-      backgroundColor: palette.surfaceContainerLowest,
-      borderRadius: radius.large,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: palette.outlineVariant,
       padding: 28,
       gap: 8,
-      ...m3Elevation(mode, 2),
     },
     formCardDesktop: {
       flex: 1,
@@ -365,7 +425,8 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     formTitle: {
       color: palette.onSurface,
-      fontFamily: "Roboto_400Regular",
+      fontFamily: fontFamilies.bold,
+      fontWeight: "700",
     },
     formSubtitle: {
       color: palette.onSurfaceVariant,
@@ -373,6 +434,9 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     form: {
       gap: 14,
+    },
+    input: {
+      backgroundColor: palette.surfaceContainerLowest,
     },
     inputOutline: {
       borderRadius: radius.control,
@@ -382,21 +446,14 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "flex-start",
       gap: 10,
       padding: 12,
-      borderRadius: radius.control,
-      backgroundColor: palette.errorContainer,
     },
     errorText: {
       flex: 1,
-      color: palette.onErrorContainer,
+      color: palette.error,
       lineHeight: 18,
     },
-    submitButton: {
+    submitWrap: {
       marginTop: 6,
-      borderRadius: radius.pill,
-    },
-    submitContent: {
-      height: 48,
-      flexDirection: "row-reverse",
     },
     footer: {
       flexDirection: "row",

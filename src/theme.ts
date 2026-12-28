@@ -2,6 +2,12 @@ import { Platform, StyleSheet } from "react-native";
 import { configureFonts, MD3DarkTheme, MD3LightTheme } from "react-native-paper";
 import type { MD3Theme } from "react-native-paper";
 
+export const fontFamilies = {
+  regular: "GoogleSans_400Regular",
+  medium: "GoogleSans_500Medium",
+  bold: "GoogleSans_700Bold",
+};
+
 /**
  * Converts a 6-digit hex color to an rgba() string with the requested opacity.
  */
@@ -15,42 +21,71 @@ export function withAlpha(hex: string, alpha: number): string {
 }
 
 /**
- * Subtle CSS backdrop-filter blur for translucent M3 surfaces on web.
+ * CSS backdrop-filter for Liquid Glass surfaces on Web.
  * Safely returns an empty object on native iOS/Android.
  */
-export function webBackdropBlur(blurPx = 16): Record<string, unknown> {
+export function webBackdropBlur(
+  blurPx = 22,
+  saturation = 180,
+  brightness = 1.02,
+): Record<string, unknown> {
   if (Platform.OS !== "web") return {};
+  const filter = `blur(${blurPx}px) saturate(${saturation}%) brightness(${brightness})`;
   return {
-    backdropFilter: `blur(${blurPx}px) saturate(160%)`,
-    WebkitBackdropFilter: `blur(${blurPx}px) saturate(160%)`,
+    backdropFilter: filter,
+    WebkitBackdropFilter: filter,
   };
 }
 
 /**
- * Subtle Material 3 elevation shadows tuned for light and dark themes.
+ * Smooth CSS transitions for interactive glass elements on Web.
  */
-export function m3Elevation(mode: ThemeMode, level: 1 | 2 | 3 = 1) {
+export function webSmoothTransition(durationMs = 220): Record<string, unknown> {
+  if (Platform.OS !== "web") return {};
+  return {
+    transitionProperty: "transform, box-shadow, background-color, border-color, opacity",
+    transitionDuration: `${durationMs}ms`,
+    transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+  };
+}
+
+/**
+ * Apple iOS Liquid Glass elevation & specular inset highlights.
+ */
+export function glassElevation(
+  mode: ThemeMode,
+  level: 1 | 2 | 3 = 1,
+  withInsetHighlight = true,
+) {
   if (Platform.OS === "web") {
-    const shadows = {
+    const insetLight = mode === "dark"
+      ? "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -0.5px 0 rgba(255,255,255,0.03)"
+      : "inset 0 1px 0 rgba(255,255,255,0.92), inset 0 -0.5px 0 rgba(0,0,0,0.04)";
+    const outer = {
       1: mode === "dark"
-        ? "0px 1px 3px rgba(0,0,0,0.35), 0px 1px 2px rgba(0,0,0,0.28)"
-        : "0px 1px 3px rgba(17,19,24,0.06), 0px 1px 2px rgba(17,19,24,0.04)",
+        ? "0 2px 10px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.3)"
+        : "0 2px 10px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03)",
       2: mode === "dark"
-        ? "0px 4px 12px rgba(0,0,0,0.42), 0px 1px 3px rgba(0,0,0,0.32)"
-        : "0px 4px 12px rgba(17,19,24,0.08), 0px 1px 3px rgba(17,19,24,0.05)",
+        ? "0 8px 24px rgba(0,0,0,0.55), 0 2px 6px rgba(0,0,0,0.35)"
+        : "0 8px 24px rgba(0,0,0,0.07), 0 2px 6px rgba(0,0,0,0.04)",
       3: mode === "dark"
-        ? "0px 8px 24px rgba(0,0,0,0.5), 0px 2px 6px rgba(0,0,0,0.36)"
-        : "0px 8px 24px rgba(17,19,24,0.12), 0px 2px 6px rgba(17,19,24,0.06)",
-    };
-    return { boxShadow: shadows[level] } as Record<string, unknown>;
+        ? "0 16px 40px rgba(0,0,0,0.68), 0 4px 12px rgba(0,0,0,0.4)"
+        : "0 16px 40px rgba(0,0,0,0.11), 0 4px 12px rgba(0,0,0,0.05)",
+    }[level];
+    return {
+      boxShadow: withInsetHighlight ? `${outer}, ${insetLight}` : outer,
+    } as Record<string, unknown>;
   }
+
   const native = {
-    1: { shadowOffset: { width: 0, height: 1 }, shadowOpacity: mode === "dark" ? 0.25 : 0.05, shadowRadius: 3, elevation: 1 },
-    2: { shadowOffset: { width: 0, height: 3 }, shadowOpacity: mode === "dark" ? 0.32 : 0.08, shadowRadius: 8, elevation: 3 },
-    3: { shadowOffset: { width: 0, height: 6 }, shadowOpacity: mode === "dark" ? 0.4 : 0.12, shadowRadius: 16, elevation: 6 },
+    1: { shadowOffset: { width: 0, height: 2 }, shadowOpacity: mode === "dark" ? 0.35 : 0.05, shadowRadius: 6, elevation: 2 },
+    2: { shadowOffset: { width: 0, height: 5 }, shadowOpacity: mode === "dark" ? 0.45 : 0.08, shadowRadius: 12, elevation: 4 },
+    3: { shadowOffset: { width: 0, height: 10 }, shadowOpacity: mode === "dark" ? 0.55 : 0.12, shadowRadius: 20, elevation: 8 },
   };
   return { shadowColor: "#000000", ...native[level] };
 }
+
+export const m3Elevation = glassElevation;
 
 export type ThemeMode = "light" | "dark";
 
@@ -94,6 +129,16 @@ export type Palette = {
   inverseOnSurface: string;
   inversePrimary: string;
   scrim: string;
+  // iOS Liquid Glass tokens
+  glassSurfaceRegular: string;
+  glassSurfaceClear: string;
+  glassSurfaceElevated: string;
+  glassBorderTop: string;
+  glassBorderBottom: string;
+  glassShimmer: string;
+  glassOrbPrimary: string;
+  glassOrbSecondary: string;
+  glassOrbTertiary: string;
   // Legacy aliases kept for compatibility
   accent: string;
   accentDark: string;
@@ -107,7 +152,12 @@ export type Palette = {
   glassTint: string;
 };
 
-const materialPalettes: Record<
+/**
+ * Authentic Apple iOS System Colors (Light & Dark)
+ * - Light: systemGroupedBackground (#F2F2F7), white glass cards, systemBlue (#007AFF)
+ * - Dark: true systemBackground (#000000), secondarySystemGrouped (#1C1C1E), systemBlue (#0A84FF)
+ */
+const iosPalettes: Record<
   ThemeMode,
   Omit<
     Palette,
@@ -115,91 +165,111 @@ const materialPalettes: Record<
   >
 > = {
   light: {
-    primary: "#0B57D0",
+    primary: "#005FCC",
     onPrimary: "#FFFFFF",
-    primaryContainer: "#D3E3FD",
-    onPrimaryContainer: "#041E49",
-    secondary: "#4C5F7A",
+    primaryContainer: "#DCEBFF",
+    onPrimaryContainer: "#004099",
+    secondary: "#5856D6", // iOS systemIndigo
     onSecondary: "#FFFFFF",
-    secondaryContainer: "#D3E2F8",
-    onSecondaryContainer: "#0A1D36",
-    tertiary: "#006B58",
+    secondaryContainer: "#E5E5FA",
+    onSecondaryContainer: "#2E2C94",
+    tertiary: "#006B75",
     onTertiary: "#FFFFFF",
-    tertiaryContainer: "#9FF2DC",
-    onTertiaryContainer: "#00201A",
+    tertiaryContainer: "#D4F4FA",
+    onTertiaryContainer: "#004A54",
     error: "#B3261E",
     onError: "#FFFFFF",
-    errorContainer: "#F9DEDC",
-    onErrorContainer: "#410E0B",
-    success: "#146C2E",
+    errorContainer: "#FFE5E3",
+    onErrorContainer: "#9E140C",
+    success: "#1B6E2F",
     onSuccess: "#FFFFFF",
-    successContainer: "#C4EED0",
-    onSuccessContainer: "#072711",
-    warning: "#8F5100",
+    successContainer: "#DAF7E2",
+    onSuccessContainer: "#0F5C24",
+    warning: "#945000",
     onWarning: "#FFFFFF",
-    warningContainer: "#FFDDB8",
-    onWarningContainer: "#2E1500",
-    background: "#F8F9FC",
-    surface: "#F8F9FC",
-    surfaceContainerLowest: "#FFFFFF",
-    surfaceContainerLow: "#F1F4F9",
-    surfaceContainer: "#EAEFF6",
-    surfaceContainerHigh: "#E3E9F2",
-    surfaceContainerHighest: "#DCE3EE",
-    onSurface: "#1B1C1E",
-    onSurfaceVariant: "#44474F",
-    outline: "#74777F",
-    outlineVariant: "#C4C6D0",
-    inverseSurface: "#303134",
-    inverseOnSurface: "#F1F3F4",
-    inversePrimary: "#A8C7FA",
+    warningContainer: "#FFF0D6",
+    onWarningContainer: "#7A3D00",
+    background: "#F2F2F7", // iOS systemGroupedBackground
+    surface: "#F2F2F7",
+    surfaceContainerLowest: "#FFFFFF", // secondarySystemGroupedBackground
+    surfaceContainerLow: "#F9F9FB",
+    surfaceContainer: "#EFEFF4",
+    surfaceContainerHigh: "#E5E5EA", // systemGray5
+    surfaceContainerHighest: "#D1D1D6", // systemGray4
+    onSurface: "#000000", // iOS label
+    onSurfaceVariant: "#6C6C70", // iOS secondaryLabel
+    outline: "#8E8E93", // iOS systemGray
+    outlineVariant: "#C6C6C8", // iOS opaqueSeparator
+    inverseSurface: "#1C1C1E",
+    inverseOnSurface: "#FFFFFF",
+    inversePrimary: "#0A84FF",
     scrim: "#000000",
+    // iOS Liquid Glass Light
+    glassSurfaceRegular: "rgba(255, 255, 255, 0.78)",
+    glassSurfaceClear: "rgba(255, 255, 255, 0.56)",
+    glassSurfaceElevated: "rgba(255, 255, 255, 0.92)",
+    glassBorderTop: "rgba(255, 255, 255, 0.96)",
+    glassBorderBottom: "rgba(60, 60, 67, 0.14)",
+    glassShimmer: "rgba(255, 255, 255, 0.65)",
+    glassOrbPrimary: "rgba(0, 122, 255, 0.14)",
+    glassOrbSecondary: "rgba(90, 200, 250, 0.16)",
+    glassOrbTertiary: "rgba(88, 86, 214, 0.10)",
   },
   dark: {
-    primary: "#A8C7FA",
-    onPrimary: "#062E6F",
-    primaryContainer: "#0842A0",
-    onPrimaryContainer: "#D3E3FD",
-    secondary: "#B7C8E1",
-    onSecondary: "#203249",
-    secondaryContainer: "#364860",
-    onSecondaryContainer: "#D3E2F8",
-    tertiary: "#82D5BE",
-    onTertiary: "#00382D",
-    tertiaryContainer: "#005142",
-    onTertiaryContainer: "#9FF2DC",
-    error: "#F2B8B5",
-    onError: "#601410",
-    errorContainer: "#8C1D18",
-    onErrorContainer: "#F9DEDC",
-    success: "#6DD58C",
-    onSuccess: "#0A3818",
-    successContainer: "#0F5223",
-    onSuccessContainer: "#C4EED0",
-    warning: "#FFB95C",
-    onWarning: "#4C2800",
-    warningContainer: "#6D3A00",
-    onWarningContainer: "#FFDDB8",
-    background: "#111318",
-    surface: "#111318",
-    surfaceContainerLowest: "#0C0E13",
-    surfaceContainerLow: "#191C22",
-    surfaceContainer: "#1E222A",
-    surfaceContainerHigh: "#282C35",
-    surfaceContainerHighest: "#333741",
-    onSurface: "#E2E2E9",
-    onSurfaceVariant: "#C4C6D0",
-    outline: "#8E9099",
-    outlineVariant: "#44474F",
-    inverseSurface: "#E2E2E9",
-    inverseOnSurface: "#2E3036",
-    inversePrimary: "#0B57D0",
+    primary: "#0A84FF", // iOS dark systemBlue
+    onPrimary: "#001426",
+    primaryContainer: "#12345C",
+    onPrimaryContainer: "#7AC0FF",
+    secondary: "#5E5CE6", // iOS dark systemIndigo
+    onSecondary: "#FFFFFF",
+    secondaryContainer: "#25245C",
+    onSecondaryContainer: "#B4B3FF",
+    tertiary: "#64D2FF", // iOS dark systemTeal/Cyan
+    onTertiary: "#002B36",
+    tertiaryContainer: "#113D4D",
+    onTertiaryContainer: "#9EE7FF",
+    error: "#FF453A", // iOS dark systemRed
+    onError: "#FFFFFF",
+    errorContainer: "#4D1714",
+    onErrorContainer: "#FF8A83",
+    success: "#30D158", // iOS dark systemGreen
+    onSuccess: "#042E10",
+    successContainer: "#103D1D",
+    onSuccessContainer: "#73EB91",
+    warning: "#FF9F0A", // iOS dark systemOrange
+    onWarning: "#381F00",
+    warningContainer: "#4D3006",
+    onWarningContainer: "#FFC266",
+    background: "#000000", // iOS dark systemBackground
+    surface: "#000000",
+    surfaceContainerLowest: "#0B0E14",
+    surfaceContainerLow: "#080A0F",
+    surfaceContainer: "#0E121A",
+    surfaceContainerHigh: "#141924",
+    surfaceContainerHighest: "#1C2230",
+    onSurface: "#F3F5F8",
+    onSurfaceVariant: "#9AA3B2",
+    outline: "#6E7787",
+    outlineVariant: "#1F2633",
+    inverseSurface: "#151A24",
+    inverseOnSurface: "#F3F5F8",
+    inversePrimary: "#52A8FF",
     scrim: "#000000",
+    // iOS Liquid Glass Dark
+    glassSurfaceRegular: "rgba(10, 13, 20, 0.86)",
+    glassSurfaceClear: "rgba(15, 19, 29, 0.72)",
+    glassSurfaceElevated: "rgba(12, 16, 24, 0.94)",
+    glassBorderTop: "rgba(255, 255, 255, 0.13)",
+    glassBorderBottom: "rgba(255, 255, 255, 0.06)",
+    glassShimmer: "rgba(255, 255, 255, 0.14)",
+    glassOrbPrimary: "rgba(10, 132, 255, 0.16)",
+    glassOrbSecondary: "rgba(94, 92, 230, 0.12)",
+    glassOrbTertiary: "rgba(100, 210, 255, 0.09)",
   },
 };
 
 export const getPalette = (mode: ThemeMode): Palette => {
-  const palette = materialPalettes[mode];
+  const palette = iosPalettes[mode];
   return {
     ...palette,
     accent: palette.primary,
@@ -211,7 +281,7 @@ export const getPalette = (mode: ThemeMode): Palette => {
     orange: palette.warning,
     red: palette.error,
     blue: palette.primary,
-    glassTint: palette.surfaceContainer,
+    glassTint: palette.glassSurfaceRegular,
   };
 };
 
@@ -221,112 +291,112 @@ export const getMaterialTheme = (mode: ThemeMode): MD3Theme => {
 
   const fontConfig = {
     displayLarge: {
-      fontFamily: "Roboto_400Regular",
+      fontFamily: fontFamilies.regular,
       fontSize: 57,
       fontWeight: "400" as const,
       letterSpacing: -0.25,
       lineHeight: 64,
     },
     displayMedium: {
-      fontFamily: "Roboto_400Regular",
+      fontFamily: fontFamilies.regular,
       fontSize: 45,
       fontWeight: "400" as const,
       letterSpacing: 0,
       lineHeight: 52,
     },
     displaySmall: {
-      fontFamily: "Roboto_400Regular",
-      fontSize: 36,
-      fontWeight: "400" as const,
-      letterSpacing: 0,
-      lineHeight: 44,
+      fontFamily: fontFamilies.bold,
+      fontSize: 34,
+      fontWeight: "700" as const,
+      letterSpacing: -0.4,
+      lineHeight: 41,
     },
     headlineLarge: {
-      fontFamily: "Roboto_400Regular",
+      fontFamily: fontFamilies.bold,
       fontSize: 32,
-      fontWeight: "400" as const,
-      letterSpacing: 0,
-      lineHeight: 40,
+      fontWeight: "700" as const,
+      letterSpacing: -0.35,
+      lineHeight: 38,
     },
     headlineMedium: {
-      fontFamily: "Roboto_400Regular",
+      fontFamily: fontFamilies.bold,
       fontSize: 28,
-      fontWeight: "400" as const,
-      letterSpacing: 0,
-      lineHeight: 36,
+      fontWeight: "700" as const,
+      letterSpacing: -0.3,
+      lineHeight: 34,
     },
     headlineSmall: {
-      fontFamily: "Roboto_500Medium",
+      fontFamily: fontFamilies.bold,
       fontSize: 24,
-      fontWeight: "500" as const,
-      letterSpacing: 0,
-      lineHeight: 32,
+      fontWeight: "700" as const,
+      letterSpacing: -0.25,
+      lineHeight: 30,
     },
     titleLarge: {
-      fontFamily: "Roboto_500Medium",
-      fontSize: 22,
-      fontWeight: "500" as const,
-      letterSpacing: 0,
-      lineHeight: 28,
+      fontFamily: fontFamilies.medium,
+      fontSize: 20,
+      fontWeight: "600" as const,
+      letterSpacing: -0.2,
+      lineHeight: 26,
     },
     titleMedium: {
-      fontFamily: "Roboto_500Medium",
-      fontSize: 16,
-      fontWeight: "500" as const,
-      letterSpacing: 0.15,
-      lineHeight: 24,
+      fontFamily: fontFamilies.medium,
+      fontSize: 17,
+      fontWeight: "600" as const,
+      letterSpacing: -0.15,
+      lineHeight: 22,
     },
     titleSmall: {
-      fontFamily: "Roboto_500Medium",
-      fontSize: 14,
-      fontWeight: "500" as const,
-      letterSpacing: 0.1,
+      fontFamily: fontFamilies.medium,
+      fontSize: 15,
+      fontWeight: "600" as const,
+      letterSpacing: -0.1,
       lineHeight: 20,
     },
     labelLarge: {
-      fontFamily: "Roboto_500Medium",
-      fontSize: 14,
+      fontFamily: fontFamilies.medium,
+      fontSize: 15,
       fontWeight: "500" as const,
-      letterSpacing: 0.1,
+      letterSpacing: 0,
       lineHeight: 20,
     },
     labelMedium: {
-      fontFamily: "Roboto_500Medium",
+      fontFamily: fontFamilies.medium,
       fontSize: 12,
       fontWeight: "500" as const,
-      letterSpacing: 0.5,
+      letterSpacing: 0.2,
       lineHeight: 16,
     },
     labelSmall: {
-      fontFamily: "Roboto_500Medium",
+      fontFamily: fontFamilies.medium,
       fontSize: 11,
       fontWeight: "500" as const,
-      letterSpacing: 0.5,
-      lineHeight: 16,
+      letterSpacing: 0.2,
+      lineHeight: 14,
     },
     bodyLarge: {
-      fontFamily: "Roboto_400Regular",
-      fontSize: 16,
+      fontFamily: fontFamilies.regular,
+      fontSize: 17,
       fontWeight: "400" as const,
-      letterSpacing: 0.15,
-      lineHeight: 24,
+      letterSpacing: -0.1,
+      lineHeight: 23,
     },
     bodyMedium: {
-      fontFamily: "Roboto_400Regular",
-      fontSize: 14,
+      fontFamily: fontFamilies.regular,
+      fontSize: 15,
       fontWeight: "400" as const,
-      letterSpacing: 0.25,
-      lineHeight: 20,
+      letterSpacing: 0,
+      lineHeight: 21,
     },
     bodySmall: {
-      fontFamily: "Roboto_400Regular",
-      fontSize: 12,
+      fontFamily: fontFamilies.regular,
+      fontSize: 13,
       fontWeight: "400" as const,
-      letterSpacing: 0.4,
-      lineHeight: 16,
+      letterSpacing: 0.1,
+      lineHeight: 18,
     },
     default: {
-      fontFamily: "Roboto_400Regular",
+      fontFamily: fontFamilies.regular,
       fontWeight: "400" as const,
       letterSpacing: 0,
     },
@@ -335,7 +405,7 @@ export const getMaterialTheme = (mode: ThemeMode): MD3Theme => {
   return {
     ...base,
     dark: mode === "dark",
-    roundness: 4, // MD3 base unit so components scale accurately (cards=12-24, buttons=full, inputs=4/12)
+    roundness: 4,
     fonts: configureFonts({ config: fontConfig }),
     colors: {
       ...base.colors,
@@ -369,13 +439,13 @@ export const getMaterialTheme = (mode: ThemeMode): MD3Theme => {
       scrim: palette.scrim,
       elevation: {
         level0: "transparent",
-        level1: palette.surfaceContainerLow,
-        level2: palette.surfaceContainer,
+        level1: palette.surfaceContainerLowest,
+        level2: palette.surfaceContainerLow,
         level3: palette.surfaceContainerHigh,
         level4: palette.surfaceContainerHigh,
         level5: palette.surfaceContainerHighest,
       },
-      backdrop: mode === "dark" ? "rgba(0, 0, 0, 0.65)" : "rgba(17, 19, 24, 0.36)",
+      backdrop: mode === "dark" ? "rgba(0, 0, 0, 0.7)" : "rgba(0, 0, 0, 0.32)",
     },
   };
 };
@@ -390,72 +460,73 @@ export const spacing = {
 };
 
 export const radius = {
-  xs: 4,
-  small: 8,
-  control: 12,
+  xs: 6,
+  small: 10,
+  control: 14,
   medium: 16,
-  card: 20,
+  card: 22,
   large: 28,
   pill: 999,
 };
 
 export const typography = {
-  display: { fontFamily: "Roboto_400Regular", fontSize: 36, lineHeight: 44, fontWeight: "400" as const, letterSpacing: -0.25 },
-  headline: { fontFamily: "Roboto_400Regular", fontSize: 28, lineHeight: 36, fontWeight: "400" as const },
-  title: { fontFamily: "Roboto_500Medium", fontSize: 22, lineHeight: 28, fontWeight: "500" as const },
-  body: { fontFamily: "Roboto_400Regular", fontSize: 14, lineHeight: 20, fontWeight: "400" as const },
-  label: { fontFamily: "Roboto_500Medium", fontSize: 12, lineHeight: 16, fontWeight: "500" as const, letterSpacing: 0.25 },
+  display: { fontFamily: fontFamilies.bold, fontSize: 34, lineHeight: 41, fontWeight: "700" as const, letterSpacing: -0.4 },
+  headline: { fontFamily: fontFamilies.bold, fontSize: 28, lineHeight: 34, fontWeight: "700" as const, letterSpacing: -0.3 },
+  title: { fontFamily: fontFamilies.medium, fontSize: 20, lineHeight: 26, fontWeight: "600" as const, letterSpacing: -0.2 },
+  body: { fontFamily: fontFamilies.regular, fontSize: 15, lineHeight: 21, fontWeight: "400" as const },
+  label: { fontFamily: fontFamilies.medium, fontSize: 12, lineHeight: 16, fontWeight: "500" as const, letterSpacing: 0.2 },
 };
 
 export const createCommonStyles = (palette: Palette) =>
   StyleSheet.create({
     page: {
       width: "100%",
-      maxWidth: 1160,
+      maxWidth: 1180,
       alignSelf: "center",
       paddingHorizontal: 16,
       paddingTop: 12,
-      paddingBottom: 112,
-      gap: 20,
+      paddingBottom: 120,
+      gap: 18,
     },
     pageWide: {
       paddingHorizontal: 32,
       paddingTop: 24,
-      paddingBottom: 48,
+      paddingBottom: 56,
       gap: 24,
     },
     section: {
-      gap: 12,
+      gap: 10,
     },
     sectionHeading: {
       flexDirection: "row",
       alignItems: "center",
       justifyContent: "space-between",
-      minHeight: 36,
+      minHeight: 34,
     },
     sectionTitle: {
       color: palette.onSurface,
-      fontFamily: "Roboto_500Medium",
+      fontFamily: fontFamilies.medium,
       fontSize: 18,
+      fontWeight: "600",
       lineHeight: 24,
     },
     sectionAction: {
       color: palette.primary,
-      fontFamily: "Roboto_500Medium",
-      fontSize: 13,
+      fontFamily: fontFamilies.medium,
+      fontSize: 14,
     },
     panel: {
-      backgroundColor: palette.surfaceContainerLowest,
+      backgroundColor: palette.glassSurfaceRegular,
       borderRadius: radius.card,
-      borderColor: palette.outlineVariant,
+      borderColor: palette.glassBorderBottom,
       borderWidth: StyleSheet.hairlineWidth,
       overflow: "hidden",
     },
     eyebrow: {
       color: palette.onSurfaceVariant,
-      fontFamily: "Roboto_500Medium",
-      fontSize: 11,
-      letterSpacing: 0.8,
+      fontFamily: fontFamilies.medium,
+      fontSize: 12,
+      letterSpacing: 0.4,
       textTransform: "uppercase",
     },
   });
