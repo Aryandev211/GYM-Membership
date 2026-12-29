@@ -85,17 +85,12 @@ export default function LoginScreen() {
     <LiquidGlassCanvas>
       <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
         <View style={styles.topBar}>
-          <LiquidGlassSurface
-            effect="regular"
-            borderRadius={radius.pill}
-            elevationLevel={1}
-            style={styles.topBarBrandPill}
-          >
+          <View style={styles.topBarBrandPill}>
             <BrandMark size={30} />
             <Text variant="titleMedium" style={styles.topBarTitle}>
               Pulse Club
             </Text>
-          </LiquidGlassSurface>
+          </View>
           <LiquidGlassIconButton
             icon={mode === "dark" ? "white-balance-sunny" : "weather-night"}
             size={40}
@@ -118,31 +113,25 @@ export default function LoginScreen() {
             <View style={[styles.layout, isDesktop && styles.layoutDesktop]}>
               {isDesktop ? (
                 <MotionFadeSlide delay={40} duration={motionDuration.medium3} offset={14} style={{ flex: 1.05 }}>
-                  <LiquidGlassSurface
-                    effect="regular"
-                    elevationLevel={2}
-                    borderRadius={radius.large}
-                    tintColor={withAlpha(colors.primary, mode === "dark" ? 0.16 : 0.08)}
+                  <View
                     style={[
                       styles.showcaseCard,
-                      { borderColor: withAlpha(colors.primary, mode === "dark" ? 0.32 : 0.18) },
+                      {
+                        backgroundColor: colors.surfaceContainerHigh,
+                        borderColor: withAlpha(colors.onSurface, 0.1),
+                      },
                     ]}
                   >
-                    <LiquidGlassSurface
-                      effect="clear"
-                      borderRadius={radius.pill}
-                      tintColor={withAlpha(colors.primary, mode === "dark" ? 0.24 : 0.14)}
-                      style={styles.showcaseBadge}
-                    >
+                    <View style={styles.showcaseBadge}>
                       <MaterialCommunityIcons
                         name="shield-check-outline"
                         size={16}
-                        color={colors.primary}
+                        color={colors.onSurfaceVariant}
                       />
                       <Text variant="labelSmall" style={styles.showcaseBadgeText}>
                         ADMIN WORKSPACE
                       </Text>
-                    </LiquidGlassSurface>
+                    </View>
 
                     <Text variant="displaySmall" style={styles.showcaseTitle}>
                       Run your club with clarity.
@@ -153,26 +142,21 @@ export default function LoginScreen() {
 
                     <View style={styles.highlightList}>
                       {highlights.map((item) => (
-                        <LiquidGlassSurface
-                          key={item.text}
-                          effect="clear"
-                          borderRadius={radius.medium}
-                          style={styles.highlightRow}
-                        >
+                        <View key={item.text} style={styles.highlightRow}>
                           <View style={styles.highlightIcon}>
                             <MaterialCommunityIcons
                               name={item.icon}
                               size={18}
-                              color={colors.primary}
+                              color={colors.onSurfaceVariant}
                             />
                           </View>
                           <Text variant="bodyMedium" style={styles.highlightText}>
                             {item.text}
                           </Text>
-                        </LiquidGlassSurface>
+                        </View>
                       ))}
                     </View>
-                  </LiquidGlassSurface>
+                  </View>
                 </MotionFadeSlide>
               ) : null}
 
@@ -182,29 +166,19 @@ export default function LoginScreen() {
                 offset={14}
                 style={isDesktop ? { flex: 1 } : undefined}
               >
-                <LiquidGlassSurface
-                  effect="regular"
-                  elevationLevel={3}
-                  borderRadius={radius.large}
-                  style={[styles.formCard, isDesktop && styles.formCardDesktop]}
-                >
+                <View style={[styles.formCard, isDesktop && styles.formCardDesktop]}>
                   {!isDesktop ? (
                     <View style={styles.mobileIntro}>
-                      <LiquidGlassSurface
-                        effect="clear"
-                        borderRadius={radius.pill}
-                        tintColor={withAlpha(colors.primary, mode === "dark" ? 0.24 : 0.12)}
-                        style={styles.showcaseBadge}
-                      >
+                      <View style={styles.showcaseBadge}>
                         <MaterialCommunityIcons
                           name="lock-outline"
                           size={14}
-                          color={colors.primary}
+                          color={colors.onSurfaceVariant}
                         />
                         <Text variant="labelSmall" style={styles.showcaseBadgeText}>
                           SECURE ADMIN ACCESS
                         </Text>
-                      </LiquidGlassSurface>
+                      </View>
                     </View>
                   ) : null}
 
@@ -299,7 +273,7 @@ export default function LoginScreen() {
                       Protected by Supabase Authentication and role-based admin access.
                     </Text>
                   </View>
-                </LiquidGlassSurface>
+                </View>
               </MotionFadeSlide>
             </View>
           </ScrollView>
@@ -327,9 +301,6 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       flexDirection: "row",
       alignItems: "center",
       gap: 10,
-      paddingVertical: 5,
-      paddingLeft: 6,
-      paddingRight: 14,
     },
     topBarTitle: {
       color: palette.onSurface,
@@ -366,24 +337,27 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       padding: 36,
       justifyContent: "center",
       gap: 18,
+      borderRadius: radius.large,
+      borderWidth: StyleSheet.hairlineWidth,
     },
     showcaseBadge: {
       flexDirection: "row",
       alignItems: "center",
       alignSelf: "flex-start",
       gap: 6,
-      paddingHorizontal: 12,
+      paddingHorizontal: 10,
       paddingVertical: 6,
+      backgroundColor: palette.surfaceContainer,
+      borderRadius: radius.small,
     },
     showcaseBadgeText: {
-      color: palette.primary,
-      fontWeight: "600",
-      letterSpacing: 0.6,
+      color: palette.onSurfaceVariant,
+      fontWeight: "500",
     },
     showcaseTitle: {
       color: palette.onSurface,
-      fontFamily: fontFamilies.bold,
-      fontWeight: "700",
+      fontFamily: fontFamilies.medium,
+      fontWeight: "500",
     },
     showcaseSubtitle: {
       color: palette.onSurfaceVariant,
@@ -400,10 +374,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       padding: 10,
     },
     highlightIcon: {
-      width: 34,
-      height: 34,
-      borderRadius: 10,
-      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.22 : 0.12),
+      width: 24,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -414,6 +385,10 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     formCard: {
       padding: 28,
       gap: 8,
+      backgroundColor: palette.surfaceContainerHigh,
+      borderRadius: radius.large,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: withAlpha(palette.onSurface, 0.1),
     },
     formCardDesktop: {
       flex: 1,

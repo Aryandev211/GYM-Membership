@@ -21,7 +21,6 @@ import {
   MemberRow,
   MetricCard,
   PageHeader,
-  Panel,
   SectionHeading,
   StatusBadge,
   useResponsiveLayout,
@@ -51,7 +50,7 @@ export default function OverviewScreen() {
   const { colors, mode, toggleTheme } = useAppTheme();
   const styles = useMemo(() => createStyles(colors, mode), [colors, mode]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
-  const { isDesktop, isWide } = useResponsiveLayout();
+  const { isDesktop, isMobile, isWide } = useResponsiveLayout();
   const { session, signOut } = useAuth();
 
   const [members, setMembers] = useState<Member[]>([]);
@@ -249,77 +248,85 @@ export default function OverviewScreen() {
         {/* KPI Metric Grid */}
         <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={10}>
           {isDesktop ? (
-            <LiquidGlassContainer spacing={16} style={[styles.kpiGrid, styles.kpiGridDesktop]}>
-              <MetricCard
-                label="Total members"
-                value={members.length}
-                hint="In your directory"
-                icon="account-group-outline"
-                tone="primary"
-                style={styles.kpiItemDesktop}
-              />
-              <MetricCard
-                label="Active"
-                value={activeMembers}
-                hint={members.length ? `${Math.round((activeMembers / members.length) * 100)}% of total` : "No members yet"}
-                icon="check-circle-outline"
-                tone="success"
-                style={styles.kpiItemDesktop}
-              />
-              <MetricCard
-                label="Check-ins today"
-                value={todayCheckIns}
-                hint={`${weekTotal} this week`}
-                icon="qrcode-scan"
-                tone="tertiary"
-                style={styles.kpiItemDesktop}
-              />
-              <MetricCard
-                label="Due soon"
-                value={dueSoon}
-                hint="Expiring in 7 days"
-                icon="calendar-clock-outline"
-                tone="warning"
-                style={styles.kpiItemDesktop}
-              />
-            </LiquidGlassContainer>
-          ) : (
-            <View style={styles.kpiGrid}>
-              <View style={styles.kpiRowMobile}>
+            <View style={[styles.dataPanel, styles.kpiGridDesktop]}>
+              <View style={[styles.kpiCellDesktop, styles.kpiCellDesktopDivider]}>
                 <MetricCard
                   label="Total members"
                   value={members.length}
                   hint="In your directory"
-                  icon="account-group-outline"
-                  tone="primary"
-                  style={styles.kpiItemMobile}
+                  plain
+                  style={styles.kpiItemDesktop}
                 />
+              </View>
+              <View style={[styles.kpiCellDesktop, styles.kpiCellDesktopDivider]}>
                 <MetricCard
                   label="Active"
                   value={activeMembers}
                   hint={members.length ? `${Math.round((activeMembers / members.length) * 100)}% of total` : "No members yet"}
-                  icon="check-circle-outline"
-                  tone="success"
-                  style={styles.kpiItemMobile}
+                  plain
+                  style={styles.kpiItemDesktop}
                 />
               </View>
-              <View style={styles.kpiRowMobile}>
+              <View style={[styles.kpiCellDesktop, styles.kpiCellDesktopDivider]}>
                 <MetricCard
                   label="Check-ins today"
                   value={todayCheckIns}
                   hint={`${weekTotal} this week`}
-                  icon="qrcode-scan"
-                  tone="tertiary"
-                  style={styles.kpiItemMobile}
+                  plain
+                  style={styles.kpiItemDesktop}
                 />
+              </View>
+              <View style={styles.kpiCellDesktop}>
                 <MetricCard
                   label="Due soon"
                   value={dueSoon}
                   hint="Expiring in 7 days"
-                  icon="calendar-clock-outline"
-                  tone="warning"
-                  style={styles.kpiItemMobile}
+                  plain
+                  style={styles.kpiItemDesktop}
                 />
+              </View>
+            </View>
+          ) : (
+            <View style={[styles.dataPanel, styles.kpiGrid]}>
+              <View style={[styles.kpiRowMobile, styles.kpiRowDivider]}>
+                <View style={[styles.kpiCellMobile, styles.kpiCellMobileDivider]}>
+                  <MetricCard
+                    label="Total members"
+                    value={members.length}
+                    hint="In your directory"
+                    plain
+                    style={styles.kpiItemMobile}
+                  />
+                </View>
+                <View style={styles.kpiCellMobile}>
+                  <MetricCard
+                    label="Active"
+                    value={activeMembers}
+                    hint={members.length ? `${Math.round((activeMembers / members.length) * 100)}% of total` : "No members yet"}
+                    plain
+                    style={styles.kpiItemMobile}
+                  />
+                </View>
+              </View>
+              <View style={styles.kpiRowMobile}>
+                <View style={[styles.kpiCellMobile, styles.kpiCellMobileDivider]}>
+                  <MetricCard
+                    label="Check-ins today"
+                    value={todayCheckIns}
+                    hint={`${weekTotal} this week`}
+                    plain
+                    style={styles.kpiItemMobile}
+                  />
+                </View>
+                <View style={styles.kpiCellMobile}>
+                  <MetricCard
+                    label="Due soon"
+                    value={dueSoon}
+                    hint="Expiring in 7 days"
+                    plain
+                    style={styles.kpiItemMobile}
+                  />
+                </View>
               </View>
             </View>
           )}
@@ -329,8 +336,8 @@ export default function OverviewScreen() {
         <MotionFadeSlide delay={100} duration={motionDuration.medium3} offset={12}>
           <View style={[styles.mainGrid, isDesktop && styles.mainGridDesktop]}>
             {/* Weekly Activity Chart */}
-            <Panel style={[styles.chartPanel, isDesktop && styles.chartColDesktop]}>
-              <View style={styles.chartHeader}>
+            <View style={[styles.dataPanel, styles.chartPanel, isDesktop && styles.chartColDesktop]}>
+              <View style={[styles.chartHeader, isMobile && styles.chartHeaderMobile]}>
                 <View>
                   <Text variant="titleMedium" style={styles.cardTitle}>
                     Weekly check-ins
@@ -339,16 +346,9 @@ export default function OverviewScreen() {
                     Last 7 days of recorded attendance
                   </Text>
                 </View>
-                <LiquidGlassSurface
-                  effect="clear"
-                  borderRadius={radius.pill}
-                  tintColor={withAlpha(colors.primary, mode === "dark" ? 0.22 : 0.12)}
-                  style={[styles.totalPill, { borderColor: withAlpha(colors.primary, 0.25) }]}
-                >
-                  <Text variant="labelMedium" style={styles.totalPillText}>
-                    {weekTotal} total
-                  </Text>
-                </LiquidGlassSurface>
+                <Text variant="labelMedium" style={styles.totalText}>
+                  {weekTotal} total
+                </Text>
               </View>
 
               <View style={styles.chart}>
@@ -366,7 +366,7 @@ export default function OverviewScreen() {
                         color={
                           item.active
                             ? colors.primary
-                            : withAlpha(colors.primary, mode === "dark" ? 0.34 : 0.22)
+                            : withAlpha(colors.onSurface, mode === "dark" ? 0.3 : 0.18)
                         }
                         delay={140 + idx * 35}
                         style={styles.bar}
@@ -381,10 +381,10 @@ export default function OverviewScreen() {
                   </View>
                 ))}
               </View>
-            </Panel>
+            </View>
 
             {/* Quick Actions */}
-            <Panel style={[styles.actionsPanel, isDesktop && styles.actionsColDesktop]}>
+            <View style={[styles.dataPanel, styles.actionsPanel, isDesktop && styles.actionsColDesktop]}>
               <Text variant="titleMedium" style={styles.cardTitle}>
                 Quick actions
               </Text>
@@ -392,63 +392,43 @@ export default function OverviewScreen() {
                 Common club workflows
               </Text>
 
-              <LiquidGlassContainer spacing={10} style={styles.actionList}>
+              <LiquidGlassContainer spacing={0} style={styles.actionList}>
                 <MotionSpringPress
                   onPress={() => router.push("/(tabs)/checkin")}
                   scaleTo={0.97}
-                  hoverScale={1.015}
-                  shimmerColor="rgba(255,255,255,0.4)"
-                  shimmerRadius={radius.medium}
+                  hoverScale={1.005}
                 >
-                  <LiquidGlassSurface
-                    effect="regular"
-                    interactive
-                    borderRadius={radius.medium}
-                    tintColor={withAlpha(colors.primary, mode === "dark" ? 0.2 : 0.1)}
-                    elevationLevel={1}
-                    style={[
-                      styles.quickItem,
-                      { borderColor: withAlpha(colors.primary, mode === "dark" ? 0.38 : 0.24) },
-                    ]}
-                  >
+                  <View style={[styles.quickItem, styles.quickItemDivider]}>
                     <View style={styles.quickItemContent}>
-                      <View style={styles.quickIconPrimary}>
-                        <MaterialCommunityIcons name="qrcode-scan" size={20} color={colors.onPrimary} />
+                      <View style={styles.quickIcon}>
+                        <MaterialCommunityIcons name="qrcode-scan" size={18} color={colors.onSurfaceVariant} />
                       </View>
                       <View style={styles.quickCopy}>
-                        <Text variant="titleSmall" style={styles.quickTitlePrimary}>
+                        <Text variant="titleSmall" style={styles.quickTitle}>
                           Check in a member
                         </Text>
-                        <Text variant="bodySmall" style={styles.quickSubPrimary}>
+                        <Text variant="bodySmall" style={styles.quickSub}>
                           Log daily attendance
                         </Text>
                       </View>
                       <MaterialCommunityIcons
                         name="chevron-right"
                         size={20}
-                        color={colors.primary}
+                        color={colors.onSurfaceVariant}
                       />
                     </View>
-                  </LiquidGlassSurface>
+                  </View>
                 </MotionSpringPress>
 
                 <MotionSpringPress
                   onPress={() => router.push("/(tabs)/members")}
                   scaleTo={0.97}
-                  hoverScale={1.015}
-                  shimmerColor={colors.glassShimmer}
-                  shimmerRadius={radius.medium}
+                  hoverScale={1.005}
                 >
-                  <LiquidGlassSurface
-                    effect="clear"
-                    interactive
-                    borderRadius={radius.medium}
-                    elevationLevel={1}
-                    style={styles.quickItem}
-                  >
+                  <View style={[styles.quickItem, styles.quickItemDivider]}>
                     <View style={styles.quickItemContent}>
                       <View style={styles.quickIcon}>
-                        <MaterialCommunityIcons name="account-plus-outline" size={20} color={colors.primary} />
+                        <MaterialCommunityIcons name="account-plus-outline" size={18} color={colors.onSurfaceVariant} />
                       </View>
                       <View style={styles.quickCopy}>
                         <Text variant="titleSmall" style={styles.quickTitle}>
@@ -464,26 +444,18 @@ export default function OverviewScreen() {
                         color={colors.onSurfaceVariant}
                       />
                     </View>
-                  </LiquidGlassSurface>
+                  </View>
                 </MotionSpringPress>
 
                 <MotionSpringPress
                   onPress={() => router.push("/(tabs)/plans")}
                   scaleTo={0.97}
-                  hoverScale={1.015}
-                  shimmerColor={colors.glassShimmer}
-                  shimmerRadius={radius.medium}
+                  hoverScale={1.005}
                 >
-                  <LiquidGlassSurface
-                    effect="clear"
-                    interactive
-                    borderRadius={radius.medium}
-                    elevationLevel={1}
-                    style={styles.quickItem}
-                  >
+                  <View style={styles.quickItem}>
                     <View style={styles.quickItemContent}>
                       <View style={styles.quickIcon}>
-                        <MaterialCommunityIcons name="layers-outline" size={20} color={colors.primary} />
+                        <MaterialCommunityIcons name="layers-outline" size={18} color={colors.onSurfaceVariant} />
                       </View>
                       <View style={styles.quickCopy}>
                         <Text variant="titleSmall" style={styles.quickTitle}>
@@ -499,10 +471,10 @@ export default function OverviewScreen() {
                         color={colors.onSurfaceVariant}
                       />
                     </View>
-                  </LiquidGlassSurface>
+                  </View>
                 </MotionSpringPress>
               </LiquidGlassContainer>
-            </Panel>
+            </View>
           </View>
         </MotionFadeSlide>
 
@@ -514,7 +486,7 @@ export default function OverviewScreen() {
               action="View all"
               onAction={() => router.push("/(tabs)/members")}
             />
-            <Panel style={styles.memberPanel}>
+            <View style={[styles.dataPanel, styles.memberPanel]}>
               {!recentMembers.length ? (
                 <EmptyState
                   icon="account-group-outline"
@@ -534,7 +506,7 @@ export default function OverviewScreen() {
                   />
                 ))
               )}
-            </Panel>
+            </View>
           </View>
         </MotionFadeSlide>
 
@@ -595,25 +567,48 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       color: palette.onSurfaceVariant,
     },
     kpiGrid: {
-      gap: 12,
+      overflow: "hidden",
     },
     kpiGridDesktop: {
       flexDirection: "row",
-      flexWrap: "nowrap",
-      gap: 16,
+    },
+    kpiCellDesktop: {
+      flex: 1,
+      minWidth: 0,
+      padding: 16,
+    },
+    kpiCellDesktopDivider: {
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: withAlpha(palette.onSurface, mode === "dark" ? 0.16 : 0.1),
     },
     kpiRowMobile: {
       flexDirection: "row",
       alignItems: "stretch",
-      gap: 12,
+    },
+    kpiRowDivider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: withAlpha(palette.onSurface, mode === "dark" ? 0.16 : 0.1),
+    },
+    kpiCellMobile: {
+      flex: 1,
+      minWidth: 0,
+      padding: 16,
+    },
+    kpiCellMobileDivider: {
+      borderRightWidth: StyleSheet.hairlineWidth,
+      borderRightColor: withAlpha(palette.onSurface, mode === "dark" ? 0.16 : 0.1),
     },
     kpiItemMobile: {
       flex: 1,
       minWidth: 0,
+      padding: 0,
+      gap: 4,
     },
     kpiItemDesktop: {
       flex: 1,
       minWidth: 0,
+      padding: 0,
+      gap: 4,
     },
     mainGrid: {
       gap: 16,
@@ -623,8 +618,15 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "stretch",
     },
     chartPanel: {
-      padding: 20,
-      gap: 20,
+      padding: 16,
+      gap: 16,
+    },
+    dataPanel: {
+      backgroundColor: mode === "dark" ? palette.surfaceContainerHigh : palette.surfaceContainerLowest,
+      borderRadius: radius.medium,
+      borderColor: withAlpha(palette.onSurface, mode === "dark" ? 0.1 : 0.08),
+      borderWidth: StyleSheet.hairlineWidth,
+      overflow: "hidden",
     },
     chartColDesktop: {
       flex: 1.5,
@@ -635,6 +637,10 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       justifyContent: "space-between",
       gap: 12,
     },
+    chartHeaderMobile: {
+      flexDirection: "column",
+      gap: 4,
+    },
     cardTitle: {
       color: palette.onSurface,
       fontWeight: "600",
@@ -643,17 +649,12 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       color: palette.onSurfaceVariant,
       marginTop: 2,
     },
-    totalPill: {
-      paddingHorizontal: 12,
-      paddingVertical: 5,
-    },
-    totalPillText: {
-      color: palette.primary,
-      fontFamily: fontFamilies.medium,
-      fontWeight: "600",
+    totalText: {
+      color: palette.onSurfaceVariant,
+      fontVariant: ["tabular-nums"],
     },
     chart: {
-      height: 180,
+      height: 168,
       flexDirection: "row",
       gap: 10,
       alignItems: "flex-end",
@@ -678,15 +679,12 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       width: "100%",
       maxWidth: 44,
       justifyContent: "flex-end",
-      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.08 : 0.05),
-      borderRadius: radius.small,
-      borderWidth: StyleSheet.hairlineWidth,
-      borderColor: palette.glassBorderBottom,
-      overflow: "hidden",
     },
     bar: {
-      width: "100%",
-      borderRadius: radius.small,
+      width: "44%",
+      alignSelf: "center",
+      borderTopLeftRadius: radius.xs,
+      borderTopRightRadius: radius.xs,
     },
     chartDay: {
       color: palette.onSurfaceVariant,
@@ -697,38 +695,34 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       fontWeight: "600",
     },
     actionsPanel: {
-      padding: 20,
+      padding: 16,
       gap: 4,
     },
     actionsColDesktop: {
       flex: 1,
     },
     actionList: {
-      gap: 10,
-      marginTop: 14,
+      gap: 0,
+      marginTop: 12,
     },
     quickItem: {
       width: "100%",
     },
+    quickItemDivider: {
+      borderBottomWidth: StyleSheet.hairlineWidth,
+      borderBottomColor: withAlpha(palette.onSurface, mode === "dark" ? 0.1 : 0.08),
+    },
     quickItemContent: {
       flexDirection: "row",
       alignItems: "center",
-      gap: 12,
-      padding: 12,
-    },
-    quickIconPrimary: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: palette.primary,
-      alignItems: "center",
-      justifyContent: "center",
+      gap: 10,
+      paddingVertical: 12,
     },
     quickIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.18 : 0.1),
+      width: 36,
+      height: 36,
+      borderRadius: radius.small,
+      backgroundColor: palette.surfaceContainer,
       alignItems: "center",
       justifyContent: "center",
     },
@@ -736,16 +730,9 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       flex: 1,
       gap: 1,
     },
-    quickTitlePrimary: {
-      color: palette.onSurface,
-      fontWeight: "600",
-    },
-    quickSubPrimary: {
-      color: palette.onSurfaceVariant,
-    },
     quickTitle: {
       color: palette.onSurface,
-      fontWeight: "600",
+      fontWeight: "500",
     },
     quickSub: {
       color: palette.onSurfaceVariant,

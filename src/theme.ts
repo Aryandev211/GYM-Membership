@@ -526,7 +526,5 @@ export const createCommonStyles = (palette: Palette) =>
       color: palette.onSurfaceVariant,
       fontFamily: fontFamilies.medium,
       fontSize: 12,
-      letterSpacing: 0.4,
-      textTransform: "uppercase",
     },
   });

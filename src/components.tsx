@@ -1,6 +1,5 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { Href, usePathname, useRouter } from "expo-router";
 import { ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -384,7 +383,7 @@ function NavigationMenu() {
                   showsVerticalScrollIndicator={false}
                 >
                   <Text variant="labelSmall" style={styles.drawerSectionLabel}>
-                    PROFILE MANAGER
+                    Profile manager
                   </Text>
                   <LiquidGlassSurface
                     effect="clear"
@@ -412,14 +411,12 @@ function NavigationMenu() {
                   </LiquidGlassSurface>
 
                   <Text variant="labelSmall" style={styles.drawerSectionLabel}>
-                    ACCOUNT
+                    Account
                   </Text>
                   <View style={styles.drawerItems}>
                     <MotionSpringPress
                       onPress={() => closeDrawer(() => router.push("/(tabs)/profile"))}
                       scaleTo={0.98}
-                      shimmerColor={colors.glassShimmer}
-                      shimmerRadius={radius.pill}
                     >
                       <LiquidGlassSurface
                         effect="clear"
@@ -455,8 +452,6 @@ function NavigationMenu() {
                         )
                       }
                       scaleTo={0.98}
-                      shimmerColor={colors.glassShimmer}
-                      shimmerRadius={radius.pill}
                     >
                       <LiquidGlassSurface
                         effect="clear"
@@ -492,8 +487,6 @@ function NavigationMenu() {
                         )
                       }
                       scaleTo={0.98}
-                      shimmerColor={colors.glassShimmer}
-                      shimmerRadius={radius.pill}
                     >
                       <LiquidGlassSurface
                         effect="clear"
@@ -581,11 +574,11 @@ export function WorkspaceSidebar() {
 
   if (isMinimized) {
     return (
-      <LiquidGlassSurface
-        effect="regular"
-        borderRadius={0}
-        elevationLevel={2}
-        style={styles.railGlass}
+      <View
+        style={[
+          styles.railGlass,
+          { backgroundColor: colors.surfaceContainerHigh, borderRightColor: colors.outlineVariant },
+        ]}
       >
         <SafeAreaView style={styles.rail} edges={["top", "bottom", "left"]}>
           <View style={styles.railBrand}>
@@ -594,8 +587,6 @@ export function WorkspaceSidebar() {
                 onPress={toggleCollapsed}
                 scaleTo={0.92}
                 hoverScale={1.06}
-                shimmerColor="rgba(255,255,255,0.34)"
-                shimmerRadius={Math.round(40 * 0.28)}
                 accessibilityRole="button"
                 accessibilityLabel="Maximize navigation bar"
               >
@@ -662,16 +653,16 @@ export function WorkspaceSidebar() {
             />
           </View>
         </SafeAreaView>
-      </LiquidGlassSurface>
+      </View>
     );
   }
 
   return (
-    <LiquidGlassSurface
-      effect="regular"
-      borderRadius={0}
-      elevationLevel={2}
-      style={styles.sideNavGlass}
+    <View
+      style={[
+        styles.sideNavGlass,
+        { backgroundColor: colors.surfaceContainerHigh, borderRightColor: colors.outlineVariant },
+      ]}
     >
       <SafeAreaView style={styles.sideNav} edges={["top", "bottom", "left"]}>
         <View style={styles.sideNavBrand}>
@@ -679,8 +670,6 @@ export function WorkspaceSidebar() {
             onPress={toggleCollapsed}
             scaleTo={0.92}
             hoverScale={1.06}
-            shimmerColor="rgba(255,255,255,0.34)"
-            shimmerRadius={Math.round(40 * 0.28)}
             accessibilityRole="button"
             accessibilityLabel="Minimize navigation bar"
           >
@@ -691,13 +680,13 @@ export function WorkspaceSidebar() {
               Pulse Club
             </Text>
             <Text variant="labelSmall" numberOfLines={1} style={styles.drawerBrandCaption}>
-              Admin Workspace
+              Admin workspace
             </Text>
           </View>
         </View>
 
         <Text variant="labelSmall" style={styles.drawerSectionLabel}>
-          WORKSPACE
+          Workspace
         </Text>
         <LiquidGlassContainer spacing={8} style={styles.drawerItems}>
           {navigationItems.map((item) => {
@@ -710,30 +699,9 @@ export function WorkspaceSidebar() {
                 accessibilityLabel={item.label}
                 scaleTo={0.97}
                 hoverScale={1.015}
-                shimmerColor={colors.glassShimmer}
-                shimmerRadius={radius.pill}
                 onPress={() => router.replace(item.href)}
               >
-                <LiquidGlassSurface
-                  effect={active ? "regular" : "none"}
-                  interactive
-                  tintColor={
-                    active
-                      ? withAlpha(colors.primary, mode === "dark" ? 0.24 : 0.12)
-                      : undefined
-                  }
-                  borderRadius={radius.pill}
-                  elevationLevel={1}
-                  style={[
-                    styles.drawerItem,
-                    active && {
-                      borderColor: withAlpha(colors.primary, mode === "dark" ? 0.45 : 0.26),
-                      ...(Platform.OS === "web"
-                        ? { borderTopColor: withAlpha(colors.primary, mode === "dark" ? 0.6 : 0.36) }
-                        : undefined),
-                    },
-                  ]}
-                >
+                <View style={[styles.drawerItem, active && styles.drawerItemActive]}>
                   <View style={styles.drawerItemContent}>
                     <MaterialCommunityIcons
                       name={active ? item.activeIcon : item.icon}
@@ -747,7 +715,7 @@ export function WorkspaceSidebar() {
                       {item.label}
                     </Text>
                   </View>
-                </LiquidGlassSurface>
+                </View>
               </MotionSpringPress>
             );
           })}
@@ -758,15 +726,8 @@ export function WorkspaceSidebar() {
           <MotionSpringPress
             onPress={() => router.push("/(tabs)/profile")}
             scaleTo={0.98}
-            shimmerColor={colors.glassShimmer}
-            shimmerRadius={radius.pill}
           >
-            <LiquidGlassSurface
-              effect="clear"
-              interactive
-              borderRadius={radius.pill}
-              style={styles.drawerItem}
-            >
+            <View style={styles.drawerItem}>
               <View style={styles.drawerItemContent}>
                 <MaterialCommunityIcons
                   name="account-edit-outline"
@@ -782,15 +743,10 @@ export function WorkspaceSidebar() {
                   color={colors.onSurfaceVariant}
                 />
               </View>
-            </LiquidGlassSurface>
+            </View>
           </MotionSpringPress>
 
-          <LiquidGlassSurface
-            effect="clear"
-            borderRadius={radius.medium}
-            elevationLevel={1}
-            style={styles.accountCard}
-          >
+          <View style={[styles.accountCard, styles.accountCardSurface]}>
             <View style={styles.accountAvatar}>
               <MaterialCommunityIcons
                 name="shield-account-outline"
@@ -814,10 +770,10 @@ export function WorkspaceSidebar() {
               accessibilityLabel="Sign out"
               onPress={confirmSignOut}
             />
-          </LiquidGlassSurface>
+          </View>
         </View>
       </SafeAreaView>
-    </LiquidGlassSurface>
+    </View>
   );
 }
 
@@ -860,7 +816,7 @@ function MobileTabItem({
       scaleTo={0.9}
       hoverScale={1.04}
       onPress={onPress}
-      style={styles.bottomTab}
+      style={[styles.bottomTab, active && styles.bottomTabActive]}
     >
       <Animated.View style={{ transform: [{ scale: iconScale }] }}>
         <MaterialCommunityIcons
@@ -880,152 +836,26 @@ function MobileTabItem({
   );
 }
 
-/**
- * Floating iOS 26-style Liquid Glass Mobile Navigation Bar:
- * - Translucent pill capsule with live page blur underneath
- * - Single fluid sliding glass lens that glides with spring physics & liquid stretch
- *   between active tabs just like native iOS apps
- */
+/** Mobile navigation with a persistent surface and a quiet active state. */
 export function MobileBottomBar() {
-  const { colors, mode } = useAppTheme();
   const styles = useComponentStyles();
   const pathname = usePathname();
   const router = useRouter();
   const { isMobile } = useResponsiveLayout();
-  const reducedMotion = useReducedMotion();
-
-  const [trackWidth, setTrackWidth] = useState(0);
-  const activeIndex = Math.max(
-    0,
-    navigationItems.findIndex((item) => isRouteActive(pathname, item.segment)),
-  );
-  const tabWidth = trackWidth > 0 ? trackWidth / navigationItems.length : 0;
-
-  const indicatorX = useRef(new Animated.Value(0)).current;
-  const stretchX = useRef(new Animated.Value(1)).current;
-  const hasInitialized = useRef(false);
-
-  useEffect(() => {
-    if (tabWidth <= 0) return;
-    const targetX = activeIndex * tabWidth;
-
-    if (!hasInitialized.current || reducedMotion) {
-      hasInitialized.current = true;
-      indicatorX.setValue(targetX);
-      stretchX.setValue(1);
-      return;
-    }
-
-    Animated.parallel([
-      Animated.spring(indicatorX, {
-        toValue: targetX,
-        tension: 210,
-        friction: 19,
-        useNativeDriver: Platform.OS !== "web",
-      }),
-      Animated.sequence([
-        Animated.timing(stretchX, {
-          toValue: 1.16,
-          duration: 110,
-          easing: motionEasing.standardDecelerate,
-          useNativeDriver: Platform.OS !== "web",
-        }),
-        Animated.spring(stretchX, {
-          toValue: 1,
-          tension: 240,
-          friction: 15,
-          useNativeDriver: Platform.OS !== "web",
-        }),
-      ]),
-    ]).start();
-  }, [activeIndex, indicatorX, reducedMotion, stretchX, tabWidth]);
 
   if (!isMobile) return null;
 
   return (
     <SafeAreaView pointerEvents="box-none" style={styles.bottomBarSafe} edges={["bottom"]}>
-      <View pointerEvents="box-none" style={styles.bottomBarFloatWrap}>
-        <LiquidGlassSurface
-          effect="regular"
-          interactive
-          useNativeBlur
-          blurScope="page"
-          elevationLevel={3}
-          borderRadius={radius.pill}
-          blurIntensity={64}
-          tintColor={
-            mode === "dark"
-              ? colors.glassSurfaceElevated
-              : "rgba(255, 255, 255, 0.78)"
-          }
-          style={styles.bottomBar}
-        >
-          <View
-            style={styles.bottomBarTrack}
-            onLayout={(event) => {
-              const nextWidth = event.nativeEvent.layout.width;
-              if (Math.abs(nextWidth - trackWidth) > 1) {
-                setTrackWidth(nextWidth);
-              }
-            }}
-          >
-            {/* Sliding iOS Liquid Glass Active Lens */}
-            {tabWidth > 0 ? (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  styles.slidingGlassPill,
-                  {
-                    width: tabWidth,
-                    backgroundColor:
-                      mode === "dark"
-                        ? withAlpha(colors.primary, 0.18)
-                        : "rgba(255, 255, 255, 0.94)",
-                    borderColor:
-                      mode === "dark"
-                        ? withAlpha(colors.primary, 0.36)
-                        : "rgba(0, 122, 255, 0.16)",
-                    ...(Platform.OS === "web"
-                      ? {
-                          borderTopColor:
-                            mode === "dark"
-                              ? withAlpha(colors.primary, 0.5)
-                              : "rgba(255, 255, 255, 1)",
-                        }
-                      : undefined),
-                    ...(glassElevation(mode, 1) as ViewStyle),
-                    transform: [{ translateX: indicatorX }, { scaleX: stretchX }],
-                  },
-                ]}
-              >
-                {Platform.OS === "web" ? (
-                  <LinearGradient
-                    pointerEvents="none"
-                    colors={
-                      mode === "dark"
-                        ? [withAlpha(colors.primary, 0.24), withAlpha(colors.primary, 0.08)]
-                        : [withAlpha(colors.primary, 0.10), withAlpha(colors.primary, 0.04)]
-                    }
-                    start={{ x: 0.5, y: 0 }}
-                    end={{ x: 0.5, y: 1 }}
-                    style={StyleSheet.absoluteFill}
-                  />
-                ) : null}
-              </Animated.View>
-            ) : null}
-
-            <LiquidGlassContainer spacing={8} style={styles.bottomBarInner}>
-              {navigationItems.map((item, idx) => (
-                <MobileTabItem
-                  key={item.segment}
-                  item={item}
-                  active={idx === activeIndex}
-                  onPress={() => router.replace(item.href)}
-                />
-              ))}
-            </LiquidGlassContainer>
-          </View>
-        </LiquidGlassSurface>
+      <View style={styles.bottomBar}>
+        {navigationItems.map((item) => (
+          <MobileTabItem
+            key={item.segment}
+            item={item}
+            active={isRouteActive(pathname, item.segment)}
+            onPress={() => router.replace(item.href)}
+          />
+        ))}
       </View>
     </SafeAreaView>
   );
@@ -1064,18 +894,27 @@ export function Panel({
   tintColor?: string;
 }) {
   const styles = useComponentStyles();
+  const { colors, mode } = useAppTheme();
 
   return (
-    <LiquidGlassSurface
-      effect={tonal ? "clear" : "regular"}
-      interactive={interactive}
-      elevationLevel={tonal ? 1 : 2}
-      borderRadius={radius.card}
-      tintColor={tintColor}
-      style={[styles.panel, style]}
+    <View
+      style={[
+        styles.panel,
+        {
+          backgroundColor:
+            tintColor ??
+            (tonal
+              ? colors.surfaceContainer
+              : mode === "dark"
+                ? colors.surfaceContainerHigh
+                : colors.surfaceContainerLowest),
+          borderColor: withAlpha(colors.onSurface, interactive ? 0.16 : 0.1),
+        },
+        style,
+      ]}
     >
       {children}
-    </LiquidGlassSurface>
+    </View>
   );
 }
 
@@ -1085,13 +924,15 @@ export function MetricCard({
   hint,
   icon,
   tone = "primary",
+  plain = false,
   style,
 }: {
   label: string;
   value: string | number;
   hint?: string;
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
   tone?: "primary" | "secondary" | "tertiary" | "warning" | "success";
+  plain?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors, mode } = useAppTheme();
@@ -1126,8 +967,8 @@ export function MetricCard({
     },
   }[tone];
 
-  return (
-    <Panel style={[styles.metricCard, isMobile && styles.metricCardMobile, style]}>
+  const content = (
+    <>
       <View style={styles.metricTop}>
         <Text
           variant="labelMedium"
@@ -1136,15 +977,17 @@ export function MetricCard({
         >
           {label}
         </Text>
-        <View
-          style={[
-            styles.metricIconBox,
-            isMobile && styles.metricIconBoxMobile,
-            { backgroundColor: toneMap.bg, borderColor: toneMap.border },
-          ]}
-        >
-          <MaterialCommunityIcons name={icon} size={isMobile ? 16 : 18} color={toneMap.fg} />
-        </View>
+        {icon ? (
+          <View
+            style={[
+              styles.metricIconBox,
+              isMobile && styles.metricIconBoxMobile,
+              { backgroundColor: toneMap.bg, borderColor: toneMap.border },
+            ]}
+          >
+            <MaterialCommunityIcons name={icon} size={isMobile ? 16 : 18} color={toneMap.fg} />
+          </View>
+        ) : null}
       </View>
       <Text variant={isMobile ? "headlineMedium" : "headlineLarge"} style={styles.metricValue}>
         {value}
@@ -1154,7 +997,14 @@ export function MetricCard({
           {hint}
         </Text>
       ) : null}
-    </Panel>
+    </>
+  );
+
+  const cardStyle = [styles.metricCard, isMobile && styles.metricCardMobile, style];
+  return plain ? (
+    <View style={[styles.metricCardPlain, ...cardStyle]}>{content}</View>
+  ) : (
+    <Panel style={cardStyle}>{content}</Panel>
   );
 }
 
@@ -1293,13 +1143,7 @@ export function SearchField({
   const styles = useComponentStyles();
 
   return (
-    <LiquidGlassSurface
-      effect="regular"
-      interactive
-      borderRadius={radius.pill}
-      elevationLevel={1}
-      style={styles.searchShell}
-    >
+    <View style={styles.searchShell}>
       <View style={styles.searchRow}>
         <MaterialCommunityIcons
           name="magnify"
@@ -1328,7 +1172,7 @@ export function SearchField({
           />
         ) : null}
       </View>
-    </LiquidGlassSurface>
+    </View>
   );
 }
 
@@ -1345,7 +1189,6 @@ export function MemberRow({
   showEmail?: boolean;
   noBorder?: boolean;
 }) {
-  const { colors } = useAppTheme();
   const styles = useComponentStyles();
 
   const inner = (
@@ -1370,8 +1213,6 @@ export function MemberRow({
         onPress={onPress}
         scaleTo={0.985}
         hoverScale={1.005}
-        shimmerColor={colors.glassShimmer}
-        shimmerRadius={radius.medium}
       >
         {inner}
       </MotionSpringPress>
@@ -1553,7 +1394,6 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       paddingHorizontal: 12,
       paddingTop: 10,
       paddingBottom: 8,
-      letterSpacing: 0.6,
     },
     drawerItems: {
       gap: 8,
@@ -1561,6 +1401,10 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     drawerItem: {
       height: 48,
       justifyContent: "center",
+      borderRadius: radius.small,
+    },
+    drawerItemActive: {
+      backgroundColor: withAlpha(palette.primary, 0.1),
     },
     drawerItemContent: {
       flexDirection: "row",
@@ -1592,6 +1436,12 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "center",
       gap: 10,
       padding: 10,
+    },
+    accountCardSurface: {
+      backgroundColor: palette.surfaceContainer,
+      borderRadius: radius.medium,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: withAlpha(palette.onSurface, 0.08),
     },
     accountAvatar: {
       width: 36,
@@ -1644,9 +1494,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     sideNavGlass: {
       width: 268,
       flexShrink: 0,
-      borderLeftWidth: 0,
-      borderTopWidth: 0,
-      borderBottomWidth: 0,
+      borderRightWidth: StyleSheet.hairlineWidth,
     },
     sideNav: {
       flex: 1,
@@ -1669,9 +1517,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     railGlass: {
       width: 86,
       flexShrink: 0,
-      borderLeftWidth: 0,
-      borderTopWidth: 0,
-      borderBottomWidth: 0,
+      borderRightWidth: StyleSheet.hairlineWidth,
     },
     rail: {
       flex: 1,
@@ -1713,41 +1559,21 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "center",
       gap: 8,
     },
-    // Floating iOS Mobile Bottom Bar
+    // Mobile Bottom Bar
     bottomBarSafe: {
       position: "absolute",
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: "transparent",
-    },
-    bottomBarFloatWrap: {
-      paddingHorizontal: 16,
-      paddingBottom: 10,
+      backgroundColor: palette.surfaceContainerLowest,
     },
     bottomBar: {
-      height: 64,
-      justifyContent: "center",
-    },
-    bottomBarTrack: {
-      flex: 1,
-      margin: 5,
-      position: "relative",
-      justifyContent: "center",
-    },
-    slidingGlassPill: {
-      position: "absolute",
-      top: 0,
-      bottom: 0,
-      left: 0,
-      borderRadius: radius.pill,
-      borderWidth: StyleSheet.hairlineWidth,
-      overflow: "hidden",
-    },
-    bottomBarInner: {
-      flex: 1,
       flexDirection: "row",
-      alignItems: "center",
+      alignItems: "stretch",
+      height: 64,
+      borderTopWidth: StyleSheet.hairlineWidth,
+      borderTopColor: palette.outlineVariant,
+      paddingHorizontal: 8,
     },
     bottomTab: {
       flex: 1,
@@ -1755,6 +1581,10 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "center",
       justifyContent: "center",
       gap: 2,
+      borderRadius: radius.small,
+    },
+    bottomTabActive: {
+      backgroundColor: withAlpha(palette.primary, 0.1),
     },
     bottomLabel: {
       color: palette.onSurfaceVariant,
@@ -1774,6 +1604,13 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       padding: 18,
       gap: 8,
       justifyContent: "space-between",
+    },
+    metricCardPlain: {
+      padding: 0,
+      backgroundColor: "transparent",
+      borderRadius: 0,
+      borderColor: "transparent",
+      borderWidth: 0,
     },
     metricCardMobile: {
       padding: 14,
@@ -1817,6 +1654,10 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     searchShell: {
       height: 46,
       justifyContent: "center",
+      backgroundColor: palette.surfaceContainerLowest,
+      borderRadius: radius.control,
+      borderWidth: StyleSheet.hairlineWidth,
+      borderColor: withAlpha(palette.onSurface, 0.1),
     },
     searchRow: {
       flexDirection: "row",

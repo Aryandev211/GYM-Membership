@@ -27,6 +27,63 @@ export type CheckIn = {
   checked_in_at: string;
 };
 
+export type CustomerPlanTerm = {
+  id: string;
+  durationMonths: 1 | 3 | 6 | 12;
+  pricePaise: number | null;
+  autoRenewEnabled: boolean;
+};
+
+export type CustomerPlan = {
+  id: string;
+  name: string;
+  description: string;
+  features: string[];
+  featured: boolean;
+  terms: CustomerPlanTerm[];
+};
+
+export type MemberPortalAccount = {
+  id: string;
+  name: string;
+  email: string;
+  plan: string;
+  membershipExpiresAt: string;
+  status: MemberStatus;
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarUrl: string | null;
+};
+
+export type MembershipOrderSummary = {
+  id: string;
+  status: "pending" | "paid" | "failed" | "cancelled";
+  autoRenew: boolean;
+  autoRenewStatus: "not_enabled" | "pending" | "active" | "cancel_at_cycle_end" | "cancelled" | "halted";
+  createdAt: string;
+};
+
+export type CommunityFeedPost = {
+  id: string;
+  authorMemberId: string;
+  authorName: string;
+  authorUsername: string;
+  authorAvatarUrl: string | null;
+  mediaUrl: string;
+  mediaType: "image" | "video";
+  caption: string;
+  createdAt: string;
+  likeCount: number;
+  likedByMe: boolean;
+  comments: Array<{
+    id: string;
+    authorName: string;
+    body: string;
+    createdAt: string;
+  }>;
+};
+
 const avatarColors = ["#7557d9", "#357d70", "#c56b49", "#4978b7", "#bd5b82", "#a77d38"];
 const CACHE_TTL_MS = 30_000;
 
@@ -193,6 +250,385 @@ async function fetchPlans(): Promise<MembershipPlan[]> {
 
 export function getPlans(): Promise<MembershipPlan[]> {
   return plansCache.get(fetchPlans);
+}
+
+export async function getCustomerPlans(): Promise<CustomerPlan[]> {
+  const client = requireSupabase();
+  const [plansResult, termsResult] = await Promise.all([
+    client
+      .from("plans")
+      .select("id, name, description, features, featured")
+      .eq("is_active", true)
+      .order("sort_order"),
+    client
+      .from("plan_terms")
+      .select("id, plan_id, duration_months, price_paise, auto_renew_enabled")
+      .eq("is_active", true)
+      .order("duration_months"),
+  ]);
+  if (plansResult.error) throw plansResult.error;
+  if (termsResult.error) throw termsResult.error;
+
+  const termsByPlan = new Map<string, CustomerPlanTerm[]>();
+  for (const term of termsResult.data) {
+    const terms = termsByPlan.get(term.plan_id) ?? [];
+    terms.push({
+      id: term.id,
+      durationMonths: term.duration_months,
+      pricePaise: term.price_paise,
+      autoRenewEnabled: term.auto_renew_enabled,
+    });
+    termsByPlan.set(term.plan_id, terms);
+  }
+
+  return plansResult.data.map((plan) => ({
+    id: plan.id,
+    name: plan.name,
+    description: plan.description,
+    features: plan.features,
+    featured: plan.featured,
+    terms: termsByPlan.get(plan.id) ?? [],
+  }));
+}
+
+export async function updatePlanTermPrice(input: {
+  planTermId: string;
+  priceRupees: number | null;
+}): Promise<void> {
+  const pricePaise =
+    input.priceRupees === null ? null : Math.round(input.priceRupees * 100);
+  if (pricePaise !== null && (!Number.isSafeInteger(pricePaise) || pricePaise < 100)) {
+    throw new Error("Enter a plan price of at least ₹1.00.");
+  }
+
+  const { error } = await requireSupabase()
+    .from("plan_terms")
+    .update({ price_paise: pricePaise, razorpay_plan_id: null })
+    .eq("id", input.planTermId)
+    .select("id")
+    .single();
+  if (error) throw error;
+}
+
+export async function getMemberPortalAccount(): Promise<MemberPortalAccount | null> {
+  const client = requireSupabase();
+  const { data: userResult, error: userError } = await client.auth.getUser();
+  if (userError) throw userError;
+  const user = userResult.user;
+  if (!user) return null;
+
+  const { data: member, error: memberError } = await client
+    .from("members")
+    .select("id, name, email, plan_id, membership_expires_at")
+    .eq("auth_user_id", user.id)
+    .maybeSingle();
+  if (memberError) throw memberError;
+  if (!member) return null;
+
+  const [{ data: plan, error: planError }, { data: profile, error: profileError }] =
+    await Promise.all([
+      client.from("plans").select("name").eq("id", member.plan_id).maybeSingle(),
+      client
+        .from("member_profiles")
+        .select("username, display_name, bio, avatar_path")
+        .eq("member_id", member.id)
+        .maybeSingle(),
+    ]);
+  if (planError) throw planError;
+  if (profileError) throw profileError;
+
+  let avatarUrl: string | null = null;
+  if (profile?.avatar_path) {
+    const { data, error } = await client.storage
+      .from("member-media")
+      .createSignedUrl(profile.avatar_path, 3600);
+    if (error) throw error;
+    avatarUrl = data.signedUrl;
+  }
+
+  return {
+    id: member.id,
+    name: member.name,
+    email: member.email,
+    plan: plan?.name ?? "Membership",
+    membershipExpiresAt: member.membership_expires_at,
+    status: statusFor(member.membership_expires_at),
+    username: profile?.username ?? "",
+    displayName: profile?.display_name ?? member.name,
+    bio: profile?.bio ?? "",
+    avatarUrl,
+  };
+}
+
+export async function updateMemberProfile(input: {
+  memberId: string;
+  username: string;
+  displayName: string;
+  bio: string;
+  avatarPath?: string;
+}): Promise<void> {
+  const update: {
+    username: string | null;
+    display_name: string;
+    bio: string;
+    avatar_path?: string;
+    updated_at: string;
+  } = {
+    username: input.username.trim() || null,
+    display_name: input.displayName.trim(),
+    bio: input.bio.trim(),
+    updated_at: new Date().toISOString(),
+  };
+  if (input.avatarPath !== undefined) update.avatar_path = input.avatarPath;
+
+  const { error } = await requireSupabase()
+    .from("member_profiles")
+    .update(update)
+    .eq("member_id", input.memberId)
+    .select("member_id")
+    .single();
+  if (error) throw error;
+}
+
+export async function getCommunityFeed(): Promise<CommunityFeedPost[]> {
+  const client = requireSupabase();
+  const [
+    { data: posts, error: postsError },
+    { data: currentMemberId, error: memberIdError },
+  ] = await Promise.all([
+    client
+      .from("community_posts")
+      .select("id, author_member_id, media_path, media_type, caption, created_at")
+      .order("created_at", { ascending: false })
+      .limit(30),
+    client.rpc("current_member_id"),
+  ]);
+  if (postsError) throw postsError;
+  if (memberIdError) throw memberIdError;
+  if (!posts.length) return [];
+
+  const postIds = posts.map((post) => post.id);
+  const authorIds = [...new Set(posts.map((post) => post.author_member_id))];
+  const [
+    { data: likes, error: likesError },
+    { data: comments, error: commentsError },
+  ] = await Promise.all([
+    client.from("community_post_likes").select("post_id, member_id").in("post_id", postIds),
+    client
+      .from("community_comments")
+      .select("id, post_id, author_member_id, body, created_at")
+      .in("post_id", postIds)
+      .order("created_at"),
+  ]);
+  if (likesError) throw likesError;
+  if (commentsError) throw commentsError;
+
+  const participantIds = [
+    ...new Set([
+      ...authorIds,
+      ...comments.map((comment) => comment.author_member_id),
+    ]),
+  ];
+  const { data: profiles, error: profilesError } = await client
+    .from("member_profiles")
+    .select("member_id, username, display_name, avatar_path")
+    .in("member_id", participantIds);
+  if (profilesError) throw profilesError;
+  const profileByMember = new Map(profiles.map((profile) => [profile.member_id, profile]));
+
+  const [mediaResults, avatarResults] = await Promise.all([
+    Promise.all(
+      posts.map(({ media_path }) =>
+        client.storage.from("member-media").createSignedUrl(media_path, 3600),
+      ),
+    ),
+    Promise.all(
+      profiles.map((profile) =>
+        profile.avatar_path
+          ? client.storage.from("member-media").createSignedUrl(profile.avatar_path, 3600)
+          : Promise.resolve({ data: null, error: null }),
+      ),
+    ),
+  ]);
+  for (const result of [...mediaResults, ...avatarResults]) {
+    if (result.error) throw result.error;
+  }
+  const mediaUrls = new Map(
+    posts.map((post, index) => [post.id, mediaResults[index].data?.signedUrl ?? ""]),
+  );
+  const avatarUrls = new Map(
+    profiles.map((profile, index) => [
+      profile.member_id,
+      avatarResults[index].data?.signedUrl ?? null,
+    ]),
+  );
+
+  return posts.map((post) => {
+    const profile = profileByMember.get(post.author_member_id);
+    return {
+      id: post.id,
+      authorMemberId: post.author_member_id,
+      authorName: profile?.display_name || "Member",
+      authorUsername: profile?.username ? `@${profile.username}` : "",
+      authorAvatarUrl: avatarUrls.get(post.author_member_id) ?? null,
+      mediaUrl: mediaUrls.get(post.id) ?? "",
+      mediaType: post.media_type,
+      caption: post.caption,
+      createdAt: post.created_at,
+      likeCount: likes.filter((like) => like.post_id === post.id).length,
+      likedByMe: likes.some(
+        (like) => like.post_id === post.id && like.member_id === currentMemberId,
+      ),
+      comments: comments
+        .filter((comment) => comment.post_id === post.id)
+        .map((comment) => ({
+          id: comment.id,
+          authorName: profileByMember.get(comment.author_member_id)?.display_name ?? "Member",
+          body: comment.body,
+          createdAt: comment.created_at,
+        })),
+    };
+  });
+}
+
+export async function uploadMemberMedia(input: {
+  uri: string;
+  userId: string;
+  folder: "avatars" | "posts";
+  contentType: string;
+}): Promise<string> {
+  const response = await fetch(input.uri);
+  if (!response.ok) throw new Error("Could not read the selected media file.");
+  const file = await response.blob();
+  const extension = input.contentType.split("/")[1]?.replace("quicktime", "mov") || "bin";
+  const path = `${input.userId}/${input.folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
+  const { error } = await requireSupabase()
+    .storage.from("member-media")
+    .upload(path, file, { contentType: input.contentType, upsert: false });
+  if (error) throw error;
+  return path;
+}
+
+export async function createCommunityPost(input: {
+  mediaPath: string;
+  mediaType: "image" | "video";
+  caption: string;
+  authorMemberId: string;
+}): Promise<void> {
+  const { error } = await requireSupabase().from("community_posts").insert({
+    author_member_id: input.authorMemberId,
+    media_path: input.mediaPath,
+    media_type: input.mediaType,
+    caption: input.caption.trim(),
+  });
+  if (error) throw error;
+}
+
+export async function deleteCommunityPost(postId: string): Promise<void> {
+  const client = requireSupabase();
+  const { data: post, error: postError } = await client
+    .from("community_posts")
+    .select("media_path")
+    .eq("id", postId)
+    .single();
+  if (postError) throw postError;
+
+  const { error: deleteError } = await client
+    .from("community_posts")
+    .delete()
+    .eq("id", postId);
+  if (deleteError) throw deleteError;
+
+  const { error: mediaError } = await client.storage
+    .from("member-media")
+    .remove([post.media_path]);
+  if (mediaError) throw mediaError;
+}
+
+export async function toggleCommunityLike(input: {
+  postId: string;
+  memberId: string;
+  liked: boolean;
+}): Promise<void> {
+  const client = requireSupabase();
+  const result = input.liked
+    ? await client
+        .from("community_post_likes")
+        .delete()
+        .eq("post_id", input.postId)
+        .eq("member_id", input.memberId)
+    : await client.from("community_post_likes").insert({
+        post_id: input.postId,
+        member_id: input.memberId,
+      });
+  if (result.error) throw result.error;
+}
+
+export async function addCommunityComment(input: {
+  postId: string;
+  authorMemberId: string;
+  body: string;
+}): Promise<void> {
+  const { error } = await requireSupabase().from("community_comments").insert({
+    post_id: input.postId,
+    author_member_id: input.authorMemberId,
+    body: input.body.trim(),
+  });
+  if (error) throw error;
+}
+
+export async function createMembershipCheckout(input: {
+  planTermId: string;
+  autoRenew: boolean;
+}): Promise<{ orderId: string; checkoutUrl: string }> {
+  const { data, error } = await requireSupabase().functions.invoke("create-membership-checkout", {
+    body: input,
+  });
+  if (error) throw error;
+  if (
+    typeof data?.orderId !== "string" ||
+    typeof data?.checkoutUrl !== "string"
+  ) {
+    throw new Error("The checkout service returned an invalid response.");
+  }
+  return data;
+}
+
+export async function getMembershipOrderStatus(orderId: string): Promise<string> {
+  const { data, error } = await requireSupabase()
+    .from("membership_orders")
+    .select("status")
+    .eq("id", orderId)
+    .single();
+  if (error) throw error;
+  return data.status;
+}
+
+export async function getMyMembershipOrders(): Promise<MembershipOrderSummary[]> {
+  const { data, error } = await requireSupabase()
+    .from("membership_orders")
+    .select("id, status, auto_renew, auto_renew_status, created_at")
+    .order("created_at", { ascending: false })
+    .limit(10);
+  if (error) throw error;
+  return data.map((order) => ({
+    id: order.id,
+    status: order.status,
+    autoRenew: order.auto_renew,
+    autoRenewStatus: order.auto_renew_status,
+    createdAt: order.created_at,
+  }));
+}
+
+export async function cancelMembershipAutoPay(orderId: string): Promise<{ cancelAtCycleEnd: boolean }> {
+  const { data, error } = await requireSupabase().functions.invoke("cancel-membership-autopay", {
+    body: { orderId },
+  });
+  if (error) throw error;
+  if (typeof data?.cancelAtCycleEnd !== "boolean") {
+    throw new Error("Auto-pay cancellation returned an invalid response.");
+  }
+  return { cancelAtCycleEnd: data.cancelAtCycleEnd };
 }
 
 async function fetchCheckInsSince(start: Date): Promise<CheckIn[]> {

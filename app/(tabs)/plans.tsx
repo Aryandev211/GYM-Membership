@@ -3,8 +3,13 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ActivityIndicator, Divider, ProgressBar, Text } from "react-native-paper";
-import { getPlans } from "../../src/backend";
+import { ActivityIndicator, Divider, ProgressBar, Text, TextInput } from "react-native-paper";
+import {
+  CustomerPlan,
+  getCustomerPlans,
+  getPlans,
+  updatePlanTermPrice,
+} from "../../src/backend";
 import {
   EmptyState,
   PageHeader,
@@ -12,8 +17,8 @@ import {
   SectionHeading,
   useResponsiveLayout,
 } from "../../src/components";
+import { LiquidGlassButton } from "../../src/liquid-glass";
 import { MembershipPlan } from "../../src/data";
-import { LiquidGlassSurface } from "../../src/liquid-glass";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
 import { createCommonStyles, Palette, radius, ThemeMode, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
@@ -25,6 +30,11 @@ export default function PlansScreen() {
   const { isDesktop, isTablet, isWide } = useResponsiveLayout();
 
   const [plans, setPlans] = useState<MembershipPlan[]>([]);
+  const [customerPlans, setCustomerPlans] = useState<CustomerPlan[]>([]);
+  const [termPrices, setTermPrices] = useState<Record<string, string>>({});
+  const [savingTermId, setSavingTermId] = useState<string | null>(null);
+  const [termNotice, setTermNotice] = useState<string | null>(null);
+  const [termError, setTermError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
@@ -33,7 +43,20 @@ export default function PlansScreen() {
     if (!hasLoadedRef.current) setLoading(true);
     setError(null);
     try {
-      setPlans(await getPlans());
+      const [nextPlans, nextCustomerPlans] = await Promise.all([
+        getPlans(),
+        getCustomerPlans(),
+      ]);
+      setPlans(nextPlans);
+      setCustomerPlans(nextCustomerPlans);
+      setTermPrices(Object.fromEntries(
+        nextCustomerPlans.flatMap((plan) =>
+          plan.terms.map((term) => [
+            term.id,
+            term.pricePaise === null ? "" : (term.pricePaise / 100).toFixed(2),
+          ]),
+        ),
+      ));
       hasLoadedRef.current = true;
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load plans.");
@@ -49,6 +72,27 @@ export default function PlansScreen() {
   );
 
   const totalMembers = plans.reduce((total, plan) => total + plan.members, 0);
+
+  const saveTermPrice = async (termId: string) => {
+    setTermError(null);
+    setTermNotice(null);
+    const rawPrice = termPrices[termId]?.trim() ?? "";
+    const priceRupees = rawPrice ? Number(rawPrice) : null;
+    if (priceRupees !== null && (!Number.isFinite(priceRupees) || priceRupees <= 0)) {
+      setTermError("Enter a valid INR amount or leave the field blank to disable checkout.");
+      return;
+    }
+
+    setSavingTermId(termId);
+    try {
+      await updatePlanTermPrice({ planTermId: termId, priceRupees });
+      setTermNotice("Customer price saved.");
+    } catch (saveError) {
+      setTermError(saveError instanceof Error ? saveError.message : "Could not save the customer price.");
+    } finally {
+      setSavingTermId(null);
+    }
+  };
 
   return (
     <SafeAreaView style={styles.screen} edges={["top"]}>
@@ -98,15 +142,15 @@ export default function PlansScreen() {
                 style={[
                   styles.summaryIcon,
                   {
-                    backgroundColor: withAlpha(colors.tertiary, mode === "dark" ? 0.22 : 0.12),
-                    borderColor: withAlpha(colors.tertiary, 0.28),
+                    backgroundColor: withAlpha(colors.primary, mode === "dark" ? 0.22 : 0.12),
+                    borderColor: withAlpha(colors.primary, 0.28),
                   },
                 ]}
               >
                 <MaterialCommunityIcons
                   name="account-group-outline"
                   size={22}
-                  color={colors.tertiary}
+                  color={colors.primary}
                 />
               </View>
               <View style={{ flex: 1, minWidth: 0 }}>
@@ -183,21 +227,11 @@ export default function PlansScreen() {
                             />
                           </View>
                           {plan.featured ? (
-                            <LiquidGlassSurface
-                              effect="clear"
-                              borderRadius={radius.pill}
-                              tintColor={colors.primary}
-                              style={styles.popularBadge}
-                            >
-                              <MaterialCommunityIcons
-                                name="star"
-                                size={12}
-                                color={colors.onPrimary}
-                              />
+                            <View style={styles.featuredBadge}>
                               <Text variant="labelSmall" style={styles.popularText}>
                                 Most popular
                               </Text>
-                            </LiquidGlassSurface>
+                            </View>
                           ) : null}
                         </View>
 
@@ -230,7 +264,7 @@ export default function PlansScreen() {
                           </View>
                           <ProgressBar
                             progress={ratio}
-                            color={plan.featured ? colors.primary : colors.secondary}
+                            color={colors.primary}
                             style={styles.enrollmentBar}
                           />
                         </View>
@@ -258,6 +292,43 @@ export default function PlansScreen() {
               </View>
             </MotionFadeSlide>
           )}
+        </View>
+
+        <View style={commonStyles.section}>
+          <SectionHeading title="Customer checkout prices" />
+          <Text variant="bodySmall" style={styles.planDescription}>
+            Set INR prices for the 1, 3, 6, and 12-month terms. Blank prices keep checkout disabled.
+          </Text>
+          {customerPlans.map((plan) => (
+            <Panel key={plan.id} style={styles.termEditorPanel}>
+              <Text variant="titleMedium" style={styles.planName}>{plan.name}</Text>
+              <View style={styles.termPriceGrid}>
+                {plan.terms.map((term) => (
+                  <View key={term.id} style={styles.termPriceCell}>
+                    <TextInput
+                      label={`${term.durationMonths} ${term.durationMonths === 1 ? "month" : "months"} (₹)`}
+                      value={termPrices[term.id] ?? ""}
+                      onChangeText={(value) => setTermPrices((current) => ({ ...current, [term.id]: value }))}
+                      mode="outlined"
+                      keyboardType="decimal-pad"
+                      style={styles.termPriceInput}
+                    />
+                    <LiquidGlassButton
+                      size="small"
+                      variant="tinted"
+                      loading={savingTermId === term.id}
+                      disabled={savingTermId !== null}
+                      onPress={() => void saveTermPrice(term.id)}
+                    >
+                      Save
+                    </LiquidGlassButton>
+                  </View>
+                ))}
+              </View>
+            </Panel>
+          ))}
+          {termError ? <Text variant="bodySmall" style={{ color: colors.error }}>{termError}</Text> : null}
+          {termNotice ? <Text variant="bodySmall" style={{ color: colors.success }}>{termNotice}</Text> : null}
         </View>
 
         <View style={styles.footnote}>
@@ -319,6 +390,26 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       paddingVertical: 32,
       alignItems: "center",
     },
+    termEditorPanel: {
+      padding: 18,
+      gap: 16,
+    },
+    termPriceGrid: {
+      flexDirection: "row",
+      flexWrap: "wrap",
+      gap: 12,
+    },
+    termPriceCell: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: 8,
+      width: "48%",
+      minWidth: 250,
+    },
+    termPriceInput: {
+      flex: 1,
+      backgroundColor: palette.surfaceContainerLowest,
+    },
     planGrid: {
       gap: 16,
     },
@@ -369,16 +460,15 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     planIconFeatured: {
       backgroundColor: palette.primary,
     },
-    popularBadge: {
-      flexDirection: "row",
-      alignItems: "center",
-      gap: 4,
+    featuredBadge: {
       paddingHorizontal: 10,
       paddingVertical: 5,
+      backgroundColor: palette.surfaceContainer,
+      borderRadius: radius.small,
     },
     popularText: {
-      color: palette.onPrimary,
-      fontWeight: "600",
+      color: palette.primary,
+      fontWeight: "500",
     },
     planName: {
       color: palette.onSurface,

@@ -6,6 +6,8 @@ import { requireSupabase, supabase } from "./supabase";
 type AuthContextValue = {
   session: Session | null;
   isAdmin: boolean;
+  memberId: string | null;
+  isMember: boolean;
   loading: boolean;
   error: string | null;
   signOut: () => Promise<void>;
@@ -18,6 +20,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
   const [initialized, setInitialized] = useState(!supabase);
   const [checkingAdmin, setCheckingAdmin] = useState(false);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [memberId, setMemberId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -59,6 +62,7 @@ export function AuthProvider({ children }: PropsWithChildren) {
     if (!initialized || !client) return;
     if (!userId) {
       setIsAdmin(false);
+      setMemberId(null);
       setCheckingAdmin(false);
       return;
     }
@@ -66,27 +70,47 @@ export function AuthProvider({ children }: PropsWithChildren) {
     let active = true;
     setCheckingAdmin(true);
     setError(null);
-    void Promise.resolve(client.rpc("is_gym_admin")).then(({ data, error: adminError }) => {
-      if (!active) return;
-      if (adminError) {
-        setError(adminError.message);
+    void (async () => {
+      try {
+        const { data: adminResult, error: adminError } = await client.rpc("is_gym_admin");
+        if (adminError) throw adminError;
+        if (!active) return;
+
+        const isCurrentUserAdmin = adminResult === true;
+        setIsAdmin(isCurrentUserAdmin);
+        if (isCurrentUserAdmin) {
+          setMemberId(null);
+          return;
+        }
+
+        const currentUser = session?.user;
+        if (!currentUser?.email_confirmed_at || !currentUser.phone_confirmed_at) {
+          setMemberId(null);
+          return;
+        }
+
+        const { data: memberResult, error: memberError } = await client.rpc("claim_member_account");
+        if (memberError) throw memberError;
+        if (active) setMemberId(typeof memberResult === "string" ? memberResult : null);
+      } catch (accessError) {
+        if (!active) return;
+        setError(accessError instanceof Error ? accessError.message : "Could not verify account access.");
         setIsAdmin(false);
-      } else {
-        setError(null);
-        setIsAdmin(data === true);
+        setMemberId(null);
+      } finally {
+        if (active) setCheckingAdmin(false);
       }
-      setCheckingAdmin(false);
-    }).catch((adminError: unknown) => {
-      if (!active) return;
-      setError(adminError instanceof Error ? adminError.message : "Could not verify gym admin access.");
-      setIsAdmin(false);
-      setCheckingAdmin(false);
-    });
+    })();
 
     return () => {
       active = false;
     };
-  }, [initialized, userId]);
+  }, [
+    initialized,
+    session?.user.email_confirmed_at,
+    session?.user.phone_confirmed_at,
+    userId,
+  ]);
 
   const loading = !initialized || checkingAdmin;
   const signOut = async () => {
@@ -95,7 +119,9 @@ export function AuthProvider({ children }: PropsWithChildren) {
   };
 
   return (
-    <AuthContext.Provider value={{ session, isAdmin, loading, error, signOut }}>
+    <AuthContext.Provider
+      value={{ session, isAdmin, memberId, isMember: Boolean(memberId), loading, error, signOut }}
+    >
       {children}
     </AuthContext.Provider>
   );

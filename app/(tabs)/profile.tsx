@@ -103,12 +103,7 @@ export default function ProfileScreen() {
 
         <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={10}>
           <Panel style={styles.form}>
-            <LiquidGlassSurface
-              effect="clear"
-              borderRadius={radius.medium}
-              tintColor={withAlpha(colors.primary, mode === "dark" ? 0.18 : 0.08)}
-              style={[styles.roleBanner, { borderColor: withAlpha(colors.primary, 0.24) }]}
-            >
+            <View style={styles.roleBanner}>
               <View style={styles.roleIcon}>
                 <MaterialCommunityIcons
                   name="shield-account-outline"
@@ -124,7 +119,7 @@ export default function ProfileScreen() {
                   {session?.user.email ?? "Owner account"}
                 </Text>
               </View>
-            </LiquidGlassSurface>
+            </View>
 
             <TextInput
               label="Name"
@@ -240,6 +235,10 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       alignItems: "center",
       gap: 12,
       padding: 12,
+      backgroundColor: palette.surfaceContainer,
+      borderRadius: radius.medium,
+      borderColor: withAlpha(palette.onSurface, 0.08),
+      borderWidth: StyleSheet.hairlineWidth,
     },
     roleIcon: {
       width: 42,

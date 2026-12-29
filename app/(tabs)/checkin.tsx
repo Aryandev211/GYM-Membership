@@ -23,7 +23,7 @@ import {
 } from "../../src/components";
 import { Member } from "../../src/data";
 import { LiquidGlassButton, LiquidGlassSurface } from "../../src/liquid-glass";
-import { MotionFadeSlide, MotionPulseDot, motionDuration } from "../../src/motion";
+import { MotionFadeSlide, motionDuration } from "../../src/motion";
 import { createCommonStyles, Palette, radius, ThemeMode, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
@@ -158,17 +158,12 @@ export default function CheckInScreen() {
                   </Text>
                 </View>
               </View>
-              <LiquidGlassSurface
-                effect="clear"
-                borderRadius={radius.pill}
-                tintColor={withAlpha(colors.success, mode === "dark" ? 0.2 : 0.13)}
-                style={[styles.openPill, { borderColor: withAlpha(colors.success, 0.32) }]}
-              >
-                <MotionPulseDot color={colors.success} size={7} />
+              <View style={styles.openPill}>
+                <View style={styles.openDot} />
                 <Text variant="labelSmall" style={styles.openText}>
                   Open
                 </Text>
-              </LiquidGlassSurface>
+              </View>
             </View>
 
             <View style={styles.progressBlock}>
@@ -417,10 +412,18 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       gap: 6,
       paddingHorizontal: 12,
       paddingVertical: 5,
+      backgroundColor: palette.surfaceContainer,
+      borderRadius: radius.small,
+    },
+    openDot: {
+      width: 7,
+      height: 7,
+      borderRadius: radius.pill,
+      backgroundColor: palette.success,
     },
     openText: {
-      color: mode === "dark" ? palette.success : palette.onSuccessContainer,
-      fontWeight: "600",
+      color: palette.onSurfaceVariant,
+      fontWeight: "500",
     },
     progressBlock: {
       gap: 8,

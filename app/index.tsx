@@ -16,5 +16,7 @@ export default function IndexScreen() {
     );
   }
 
-  return <Redirect href={session && isAdmin ? "/(tabs)" : "/login"} />;
+  if (session?.user && isAdmin) return <Redirect href="/(tabs)" />;
+  if (session) return <Redirect href="/customer/portal" />;
+  return <Redirect href="/customer" />;
 }

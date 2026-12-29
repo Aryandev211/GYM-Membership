@@ -10,7 +10,6 @@ import {
   View,
   ViewStyle,
 } from "react-native";
-import { LinearGradient } from "expo-linear-gradient";
 
 /**
  * Duration tokens (ms) tuned for fluid iOS Liquid Glass responsiveness.
@@ -204,8 +203,7 @@ export function MotionFadeSlide({
 }
 
 /**
- * iOS Liquid Glass spring press interaction: preserves flex/width sizing on Pressable,
- * provides spring bounce-back, subtle web hover lift, and optional specular shimmer sweep.
+ * Spring press interaction that preserves flex/width sizing on Pressable.
  */
 export function MotionSpringPress({
   children,
@@ -214,8 +212,6 @@ export function MotionSpringPress({
   style,
   scaleTo = 0.96,
   hoverScale = 1.015,
-  shimmerColor,
-  shimmerRadius = 999,
   accessibilityLabel,
   accessibilityRole = "button",
   accessibilityState,
@@ -225,15 +221,12 @@ export function MotionSpringPress({
   style?: StyleProp<ViewStyle>;
   scaleTo?: number;
   hoverScale?: number;
-  shimmerColor?: string;
-  shimmerRadius?: number;
   accessibilityLabel?: string;
   accessibilityRole?: "button" | "link" | "tab";
   accessibilityState?: { selected?: boolean; disabled?: boolean };
 }>) {
   const reducedMotion = useReducedMotion();
   const scale = useRef(new Animated.Value(1)).current;
-  const shimmer = useRef(new Animated.Value(0)).current;
   const { outerStyle, innerStyle } = useMemo(() => splitPressableStyles(style), [style]);
 
   const springTo = (value: number, tension = 280, friction = 18) => {
@@ -252,29 +245,11 @@ export function MotionSpringPress({
   const triggerPressIn = () => {
     if (disabled) return;
     springTo(scaleTo, 340, 20);
-    if (reducedMotion || !shimmerColor) return;
-    shimmer.setValue(0);
-    Animated.timing(shimmer, {
-      toValue: 1,
-      duration: motionDuration.medium3,
-      easing: motionEasing.liquidSpring,
-      useNativeDriver,
-    }).start();
   };
 
   const triggerPressOut = () => {
     springTo(1, 240, 15);
   };
-
-  const shimmerTranslateX = shimmer.interpolate({
-    inputRange: [0, 1],
-    outputRange: [-160, 260],
-  });
-
-  const shimmerOpacity = shimmer.interpolate({
-    inputRange: [0, 0.25, 0.75, 1],
-    outputRange: [0, 0.75, 0.55, 0],
-  });
 
   return (
     <Pressable
@@ -300,31 +275,6 @@ export function MotionSpringPress({
     >
       <Animated.View style={[innerStyle, { transform: [{ scale }] }]}>
         {children}
-        {shimmerColor && !reducedMotion ? (
-          <View
-            pointerEvents="none"
-            style={[StyleSheet.absoluteFill, { overflow: "hidden", borderRadius: shimmerRadius }]}
-          >
-            <Animated.View
-              style={{
-                position: "absolute",
-                top: -20,
-                bottom: -20,
-                width: 84,
-                opacity: shimmerOpacity,
-                transform: [{ translateX: shimmerTranslateX }, { rotate: "18deg" }],
-              }}
-            >
-              <LinearGradient
-                colors={["rgba(255,255,255,0)", shimmerColor, "rgba(255,255,255,0)"]}
-                dither
-                start={{ x: 0, y: 0.5 }}
-                end={{ x: 1, y: 0.5 }}
-                style={StyleSheet.absoluteFill}
-              />
-            </Animated.View>
-          </View>
-        ) : null}
       </Animated.View>
     </Pressable>
   );
@@ -353,7 +303,6 @@ export function MotionScalePress({
       style={style}
       scaleTo={scaleTo}
       hoverScale={1.006}
-      shimmerRadius={20}
       accessibilityLabel={accessibilityLabel}
       accessibilityRole={accessibilityRole}
     >
