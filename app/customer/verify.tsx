@@ -28,8 +28,14 @@ import { useAppTheme } from "../../src/theme-context";
 export default function CustomerVerificationScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const { width, height } = useWindowDimensions();
-  const isDesktopCard = width >= 620;
+  const { width, height, fontScale } = useWindowDimensions();
+  const responsiveScale = Math.max(1, fontScale);
+  const fieldRowHeight = 48 * responsiveScale;
+  const primaryButtonStyle = {
+    height: 50 * responsiveScale,
+    borderRadius: 25 * responsiveScale,
+  };
+  const isDesktopCard = width / responsiveScale >= 620;
   const { session, signOut } = useAuth();
   const initialPhone =
     session?.user.phone ??
@@ -108,7 +114,7 @@ export default function CustomerVerificationScreen() {
       <View style={[styles.outerBg, isDesktopCard && styles.outerBgDesktop]}>
         <StatusBar style="light" />
         <View style={isDesktopCard ? styles.desktopCard : styles.mobileShell}>
-          <View style={styles.waveHeader}>
+          <View style={[styles.waveHeader, { height: 245 * responsiveScale }]}>
             <WaveRibbonBackground />
             <SafeAreaView edges={isDesktopCard ? [] : ["top"]} style={styles.headerSafe}>
               <View style={styles.brandLockup}>
@@ -126,7 +132,7 @@ export default function CustomerVerificationScreen() {
           </View>
           <View style={styles.whiteSheet}>
             <MotionSpringPress onPress={() => router.replace("/customer/login")} scaleTo={0.98}>
-              <View style={styles.primaryCta}>
+              <View style={[styles.primaryCta, primaryButtonStyle]}>
                 <Text style={styles.primaryCtaText}>Go to sign in</Text>
               </View>
             </MotionSpringPress>
@@ -150,7 +156,7 @@ export default function CustomerVerificationScreen() {
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
           >
-            <View style={styles.waveHeader}>
+            <View style={[styles.waveHeader, { height: 245 * responsiveScale }]}>
               <WaveRibbonBackground />
               <SafeAreaView edges={isDesktopCard ? [] : ["top"]} style={styles.headerSafe}>
                 <View style={styles.topRow}>
@@ -214,7 +220,7 @@ export default function CustomerVerificationScreen() {
                     disabled={busy || !isSupabaseConfigured}
                     scaleTo={0.98}
                   >
-                    <View style={styles.primaryCta}>
+                    <View style={[styles.primaryCta, primaryButtonStyle]}>
                       <Text style={styles.primaryCtaText}>Resend confirmation email</Text>
                     </View>
                   </MotionSpringPress>
@@ -225,6 +231,7 @@ export default function CustomerVerificationScreen() {
                     style={[
                       styles.fieldRow,
                       {
+                        height: fieldRowHeight,
                         borderBottomColor: focusedField === "phone" ? colors.primary : "#E8EAF4",
                         borderBottomWidth: focusedField === "phone" ? 1.5 : 1,
                       },
@@ -259,6 +266,7 @@ export default function CustomerVerificationScreen() {
                       style={[
                         styles.fieldRow,
                         {
+                          height: fieldRowHeight,
                           borderBottomColor: focusedField === "code" ? colors.primary : "#E8EAF4",
                           borderBottomWidth: focusedField === "code" ? 1.5 : 1,
                         },
@@ -294,7 +302,7 @@ export default function CustomerVerificationScreen() {
                     disabled={busy || !isSupabaseConfigured}
                     scaleTo={0.98}
                   >
-                    <View style={styles.primaryCta}>
+                    <View style={[styles.primaryCta, primaryButtonStyle]}>
                       {busy ? (
                         <ActivityIndicator size={18} color="#FFFFFF" />
                       ) : (

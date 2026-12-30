@@ -85,8 +85,8 @@ export function AppleGlobalNav({
   const pathname = usePathname();
   const { colors } = useAppTheme();
   const { session, isAdmin } = useAuth();
-  const { width } = useResponsiveLayout();
-  const isCompact = width < 760;
+  const { layoutWidth } = useResponsiveLayout();
+  const isCompact = layoutWidth < 760;
   const [menuOpen, setMenuOpen] = useState(false);
   const [ctaHovered, setCtaHovered] = useState(false);
   const [signInHovered, setSignInHovered] = useState(false);

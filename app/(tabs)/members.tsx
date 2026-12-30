@@ -57,8 +57,8 @@ export default function MembersScreen() {
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
-  const { isMobile, isWide, width } = useResponsiveLayout();
-  const showTable = width >= 840;
+  const { isMobile, isWide, layoutWidth } = useResponsiveLayout();
+  const showTable = layoutWidth >= 840;
 
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState<Filter>("All");

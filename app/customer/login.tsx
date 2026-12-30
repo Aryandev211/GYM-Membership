@@ -1,14 +1,15 @@
-import { useLocalSearchParams } from "expo-router";
-import { PulseWaveAuthScreen } from "../../src/pulse-wave-auth";
+import { Redirect, useLocalSearchParams } from "expo-router";
 
 export default function CustomerLoginScreen() {
   const { checkEmail } = useLocalSearchParams<{ checkEmail?: string }>();
+
   return (
-    <PulseWaveAuthScreen
-      initialMode="login"
-      variant="customer"
-      playSplashOnMount
-      checkEmail={Boolean(checkEmail)}
+    <Redirect
+      href={
+        checkEmail
+          ? { pathname: "/login", params: { checkEmail: String(checkEmail) } }
+          : "/login"
+      }
     />
   );
 }

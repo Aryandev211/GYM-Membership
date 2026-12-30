@@ -98,13 +98,17 @@ function isRouteActive(pathname: string, segment: string) {
 }
 
 export function useResponsiveLayout() {
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
+  const layoutWidth = width / Math.max(1, fontScale);
+
   return {
     width,
-    isDesktop: width >= WIDE_BREAKPOINT,
-    isTablet: width >= MEDIUM_BREAKPOINT && width < WIDE_BREAKPOINT,
-    isMobile: width < MEDIUM_BREAKPOINT,
-    isWide: width >= MEDIUM_BREAKPOINT,
+    fontScale,
+    layoutWidth,
+    isDesktop: layoutWidth >= WIDE_BREAKPOINT,
+    isTablet: layoutWidth >= MEDIUM_BREAKPOINT && layoutWidth < WIDE_BREAKPOINT,
+    isMobile: layoutWidth < MEDIUM_BREAKPOINT,
+    isWide: layoutWidth >= MEDIUM_BREAKPOINT,
   };
 }
 

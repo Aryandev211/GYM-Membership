@@ -119,6 +119,7 @@ function MinimalSheetField({
   accessibilityLabel: string;
 }) {
   const { colors } = useAppTheme();
+  const { fontScale } = useWindowDimensions();
   const [focused, setFocused] = useState(false);
 
   return (
@@ -126,6 +127,7 @@ function MinimalSheetField({
       style={[
         fieldStyles.row,
         {
+          height: 48 * Math.max(1, fontScale),
           borderBottomColor: focused ? colors.primary : "#E8EAF4",
           borderBottomWidth: focused ? 1.5 : 1,
         },
@@ -219,11 +221,12 @@ export function PulseWaveAuthScreen({
 }) {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const { width, height } = useWindowDimensions();
+  const { width, height, fontScale } = useWindowDimensions();
   const reducedMotion = useReducedMotion();
   const { session, isAdmin, loading: authLoading, error: sessionError } = useAuth();
 
-  const isDesktopCard = width >= 620;
+  const responsiveScale = Math.max(1, fontScale);
+  const isDesktopCard = width / responsiveScale >= 620;
   const shouldPlaySplash =
     playSplashOnMount &&
     variant === "customer" &&
@@ -512,29 +515,51 @@ export function PulseWaveAuthScreen({
     }
   };
 
-  const staffError = variant === "staff"
-    ? (!isSupabaseConfigured
-        ? "Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env, then restart Expo."
-        : error ?? sessionError ?? (session && !authLoading && !isAdmin
-          ? "This account is not authorized as a gym admin. Ask your project owner to grant gym-admin access."
-          : null))
-    : (!isSupabaseConfigured
-        ? "Supabase is not configured. Add the public Supabase URL and key before continuing."
-        : error);
+  const authError =
+    variant === "staff"
+      ? (!isSupabaseConfigured
+          ? "Add EXPO_PUBLIC_SUPABASE_URL and EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY to .env, then restart Expo."
+          : error ?? sessionError ?? (session && !authLoading && !isAdmin
+            ? "This account is not authorized as a gym admin. Ask your project owner to grant gym-admin access."
+            : null))
+      : (!isSupabaseConfigured
+          ? "Supabase is not configured. Add the public Supabase URL and key before continuing."
+          : error ?? sessionError);
 
   // Animated header height & sheet choreography
   const headerHeight = signupAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [isDesktopCard ? 236 : 258, isDesktopCard ? 194 : 212],
+    outputRange: [
+      (isDesktopCard ? 236 : 258) * responsiveScale,
+      (isDesktopCard ? 194 : 212) * responsiveScale,
+    ],
   });
 
-  const fullNameHeight = signupAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 52] });
-  const phoneHeight = signupAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 52] });
-  const confirmHeight = signupAnim.interpolate({ inputRange: [0, 1], outputRange: [0, 52] });
-  const passwordRowHeight = forgotAnim.interpolate({ inputRange: [0, 1], outputRange: [52, 0] });
-  const forgotLinkHeight = signupAnim.interpolate({ inputRange: [0, 1], outputRange: [28, 0] });
+  const fullNameHeight = signupAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 52 * responsiveScale],
+  });
+  const phoneHeight = signupAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 52 * responsiveScale],
+  });
+  const confirmHeight = signupAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0, 52 * responsiveScale],
+  });
+  const passwordRowHeight = forgotAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [52 * responsiveScale, 0],
+  });
+  const forgotLinkHeight = signupAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [28 * responsiveScale, 0],
+  });
   const forgotLinkOpacity = signupAnim.interpolate({ inputRange: [0, 0.5, 1], outputRange: [1, 0, 0] });
-  const socialHeight = forgotAnim.interpolate({ inputRange: [0, 1], outputRange: [110, 0] });
+  const socialHeight = forgotAnim.interpolate({
+    inputRange: [0, 1],
+    outputRange: [110 * responsiveScale, 0],
+  });
 
   const sheetTranslateY = sheetReveal.interpolate({
     inputRange: [0, 1],
@@ -565,7 +590,7 @@ export function PulseWaveAuthScreen({
         ? null
         : mode === "forgot"
           ? "We'll send a recovery link to your email."
-          : "Pick up right where you left off.";
+          : "Sign in to open your member portal or admin workspace.";
 
   const primaryCtaLabel =
     variant === "staff"
@@ -850,10 +875,10 @@ export function PulseWaveAuthScreen({
                   <Text style={styles.noticeBoxText}>{notice}</Text>
                 </View>
               ) : null}
-              {staffError ? (
+              {authError ? (
                 <View style={styles.errorBox}>
                   <MaterialCommunityIcons name="alert-circle-outline" size={16} color={colors.error} />
-                  <Text style={styles.errorText}>{staffError}</Text>
+                  <Text style={styles.errorText}>{authError}</Text>
                 </View>
               ) : null}
 
@@ -871,6 +896,8 @@ export function PulseWaveAuthScreen({
                     style={[
                       styles.primaryCta,
                       {
+                        height: 50 * responsiveScale,
+                        borderRadius: 25 * responsiveScale,
                         backgroundColor: brandWaveColors.primaryButton,
                         ...(webSmoothTransition(220) as ViewStyle),
                       },
@@ -903,7 +930,7 @@ export function PulseWaveAuthScreen({
                       accessibilityRole="button"
                       accessibilityLabel="Continue with Google"
                     >
-                      <View style={styles.googleCard}>
+                      <View style={[styles.googleCard, { height: 46 * responsiveScale }]}>
                         <GoogleGlyph size={19} />
                         <Text style={styles.googleLabel}>Continue with Google</Text>
                       </View>
@@ -959,24 +986,6 @@ export function PulseWaveAuthScreen({
                   >
                     <Text style={styles.utilityLinkText}>Browse memberships</Text>
                   </Pressable>
-                  <Text style={styles.utilityDot}>·</Text>
-                  {variant === "customer" ? (
-                    <Pressable
-                      onPress={() => router.push("/login")}
-                      hitSlop={8}
-                      style={Platform.OS === "web" ? ({ cursor: "pointer" } as unknown as ViewStyle) : undefined}
-                    >
-                      <Text style={styles.utilityLinkText}>Staff console</Text>
-                    </Pressable>
-                  ) : (
-                    <Pressable
-                      onPress={() => router.push("/customer/portal")}
-                      hitSlop={8}
-                      style={Platform.OS === "web" ? ({ cursor: "pointer" } as unknown as ViewStyle) : undefined}
-                    >
-                      <Text style={styles.utilityLinkText}>Member portal</Text>
-                    </Pressable>
-                  )}
                 </View>
               </View>
               </Animated.View>
