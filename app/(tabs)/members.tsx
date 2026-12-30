@@ -4,7 +4,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  ActivityIndicator,
   DataTable,
   Dialog,
   Portal,
@@ -38,6 +37,7 @@ import {
   LiquidGlassSurface,
 } from "../../src/liquid-glass";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
+import { MembersSkeleton } from "../../src/skeleton";
 import {
   createCommonStyles,
   fontFamilies,
@@ -297,9 +297,7 @@ export default function MembersScreen() {
 
         {/* Content */}
         {loading ? (
-          <Panel style={styles.statePanel}>
-            <ActivityIndicator color={colors.primary} size="large" />
-          </Panel>
+          <MembersSkeleton showTable={showTable} />
         ) : loadError ? (
           <Panel style={styles.statePanel}>
             <EmptyState

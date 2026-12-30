@@ -3,7 +3,7 @@ import * as ImagePicker from "expo-image-picker";
 import { Redirect, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 import { Image, StyleSheet, View } from "react-native";
-import { ActivityIndicator, Avatar, Text, TextInput } from "react-native-paper";
+import { Avatar, Text, TextInput } from "react-native-paper";
 import {
   getMemberPortalAccount,
   MemberPortalAccount,
@@ -15,6 +15,7 @@ import { AppleBentoCard } from "../../src/apple-ui";
 import { LiquidGlassButton, LiquidGlassSurface } from "../../src/liquid-glass";
 import { MemberAppShell } from "../../src/member-shell";
 import { motionDuration, MotionFadeSlide } from "../../src/motion";
+import { ProfileSkeleton } from "../../src/skeleton";
 import { fontFamilies, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
@@ -138,7 +139,7 @@ export default function CustomerProfileScreen() {
       <MotionFadeSlide delay={40} duration={motionDuration.long1} offset={16}>
         <AppleBentoCard style={styles.form}>
           {loading ? (
-            <ActivityIndicator color={colors.primary} />
+            <ProfileSkeleton />
           ) : !account ? (
             <View style={styles.empty}>
               <Text variant="titleMedium" style={styles.title}>No membership profile yet</Text>

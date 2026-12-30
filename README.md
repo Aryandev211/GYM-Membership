@@ -17,12 +17,15 @@ For a connected Android device, enable USB debugging and run `npm run android`.
 - **Overview:** live member metrics, weekly check-ins, recent members, and a quick check-in shortcut.
 - **Members:** searchable member directory, membership status, and member management for adding, updating, renewing, and removing members.
 - **Profile:** edit the gym admin's name, username, phone number, and email; the admin account type is read-only.
-- **Check-in:** persistent manual attendance records. QR scanning is not configured.
+- **Check-in:** persistent manual attendance records and a staff camera scanner for rotating member QR passes. Codes expire after 30 seconds and are redeemable once.
 - **Plans:** membership tiers, pricing, included features, and live member counts.
-- **Customer memberships:** public INR plan catalog with 1-, 3-, 6-, and 12-month terms, self-sign-up, email and phone verification, profile management, and optional Razorpay auto-pay.
+- **Customer memberships:** public INR plan catalog with 1-, 3-, 6-, and 12-month terms, self-sign-up, email and phone verification, profile management, a live QR check-in pass, and optional Razorpay auto-pay.
 - **Member community:** verified active members can share workout photos/videos, like posts, and comment.
+- **Feedback and motion:** native haptics for check-ins, confirmed payments, and likes, with shorter 280–300 ms reveal animations.
 
-The app uses Supabase Authentication and a PostgreSQL database. Admin sign-in is required to view or change gym administration data. Customer payments use Razorpay after the provider setup below; QR scanning is not included.
+The app uses Supabase Authentication and a PostgreSQL database. Admin sign-in is required to view or change gym administration data. Customer payments use Razorpay after the provider setup below. QR codes contain random, short-lived tokens that are verified and consumed on the server; a screenshot shared before expiry can still be used by someone else, so staff should scan the member's live app pass.
+
+The staff scanner requires camera permission; on web, use HTTPS or localhost and allow camera access in the browser.
 
 The app uses a fixed dark theme applied consistently across the login screen and all workspace pages.
 
@@ -49,6 +52,49 @@ The interface uses React Native Paper's Material 3 components and bundled Google
 
 The app does not ship with sample member records. New member plans must be priced in INR by a gym admin before customer checkout is enabled. Set each customer term price from the Plans screen; blank prices remain unavailable for purchase. The seeded Starter, Performance, and All access plans can also be edited in Supabase.
 
+## Deploying QR check-in
+
+Do the database step before deploying the Edge Functions:
+
+- **Existing project managed with Supabase CLI:** from the repository root, log in and link the correct Supabase project if you have not already, then apply pending migrations:
+
+  ```bash
+  npx supabase login
+  npx supabase link --project-ref YOUR_PROJECT_REF
+  npx supabase db push
+  ```
+
+- **Existing project migrated in the SQL Editor:** run only [`20261230130000_secure_qr_checkin.sql`](./supabase/migrations/20261230130000_secure_qr_checkin.sql) once in the SQL Editor. Do not rerun earlier migrations against an already-initialized database.
+- **New project:** follow the Supabase setup above and run every migration in filename order.
+
+Choose the database method that matches how migrations have been applied to your project; do not run both methods for the same migration. The project reference is in the Supabase project URL. Keep the database password in the CLI prompt; do not save it in app code or commit it.
+
+Deploy both QR functions from the repository root:
+
+```bash
+npx supabase functions deploy issue-member-checkin-code
+npx supabase functions deploy redeem-member-checkin-code
+```
+
+These functions use Supabase's server-provided environment variables; no additional QR secrets are needed, and the service-role key must never be added to the app.
+
+Install the updated app dependencies and run it in Expo Go:
+
+```bash
+npm install
+npx expo install --check
+npx expo start --tunnel --go
+```
+
+The QR scanner and haptics work in the supported Expo Go app. If you distribute a standalone Android/iOS build, rebuild and reinstall it so the camera permission from `app.json` is included. Web camera scanning requires HTTPS (Vercel provides this) or `localhost`; grant camera permission in the browser. Haptic feedback is native-only.
+
+To publish the web app, run `npm run build:web`, then push the changes to the branch connected to Vercel (or deploy using your existing Vercel workflow). After deployment:
+
+1. Sign in to the customer app with a verified account that has an active membership; open the member portal and confirm the live QR pass appears and refreshes.
+2. Sign in as gym staff on another device or browser, open **Check-in → Open scanner**, and scan the member's live pass.
+3. Confirm the check-in appears in the staff screen. A used or expired code should be rejected; the member can present the refreshed pass.
+4. On a physical phone, confirm haptics after a check-in, confirmed payment, and like. Web has no haptic feedback.
+
 ## Customer account, checkout, and community setup
 
 1. In Supabase **Authentication → Providers → Email**, enable email sign-in and email confirmations. Supabase's default email sender is restricted and rate-limited; configure a custom SMTP provider under **Authentication → Emails** to deliver confirmation messages reliably.
@@ -61,11 +107,13 @@ The app does not ship with sample member records. New member plans must be price
    supabase secrets set RAZORPAY_KEY_ID=your_key_id RAZORPAY_KEY_SECRET=your_key_secret RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
    ```
 
-6. Deploy the checkout and webhook functions:
+6. Deploy the checkout, QR check-in, and webhook functions:
 
    ```bash
    supabase functions deploy create-membership-checkout
    supabase functions deploy cancel-membership-autopay
+   supabase functions deploy issue-member-checkin-code
+   supabase functions deploy redeem-member-checkin-code
    supabase functions deploy razorpay-webhook --no-verify-jwt
    ```
 

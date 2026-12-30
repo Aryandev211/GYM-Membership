@@ -5,7 +5,7 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Animated, AppState, Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ActivityIndicator, Text } from "react-native-paper";
+import { Text } from "react-native-paper";
 import {
   createMembershipCheckout,
   CustomerPlan,
@@ -24,6 +24,8 @@ import { Panel, useResponsiveLayout } from "../../src/components";
 import { HairlineFigure, HairlineFigureKind } from "../../src/hairline";
 import { LiquidGlassButton } from "../../src/liquid-glass";
 import { AppleScrollReveal, motionDuration, MotionFadeSlide, MotionSpringPress } from "../../src/motion";
+import { CustomerPlansSkeleton } from "../../src/skeleton";
+import { hapticSuccess } from "../../src/haptics";
 import { isSupabaseConfigured } from "../../src/supabase";
 import { CurvedSheetTop, WaveRibbonBackground } from "../../src/pulse-wave";
 import { fontFamilies, glassElevation, Palette, radius, withAlpha } from "../../src/theme";
@@ -108,6 +110,7 @@ export default function CustomerPlansScreen() {
   const [autoRenew, setAutoRenew] = useState<Record<string, boolean>>({});
   const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>("floor");
   const [loading, setLoading] = useState(true);
+  const hasLoadedRef = useRef(false);
   const [checkoutTermId, setCheckoutTermId] = useState<string | null>(null);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
   const [checkingPayment, setCheckingPayment] = useState(false);
@@ -121,10 +124,11 @@ export default function CustomerPlansScreen() {
 
   const refresh = useCallback(async () => {
     setError(null);
-    setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     try {
       const nextPlans = await getCustomerPlans();
       setPlans(nextPlans);
+      hasLoadedRef.current = true;
       const pendingTermId = session?.user.user_metadata?.selected_plan_term_id;
       if (typeof pendingTermId === "string") {
         const selectedPlan = nextPlans.find((plan) =>
@@ -175,6 +179,7 @@ export default function CustomerPlansScreen() {
       for (let attempt = 0; attempt < 6; attempt += 1) {
         const status = await getMembershipOrderStatus(orderId);
         if (status === "paid") {
+          hapticSuccess();
           setPendingOrderId(null);
           setNotice("Payment confirmed. Opening your member account.");
           if (orderStorageKey) {
@@ -506,7 +511,7 @@ export default function CustomerPlansScreen() {
           </AppleScrollReveal>
 
           {loading ? (
-            <Panel style={styles.statePanel}><ActivityIndicator color={colors.primary} /></Panel>
+            <CustomerPlansSkeleton isDesktop={isDesktop} />
           ) : error && !plans.length ? (
             <Panel style={styles.statePanel}>
               <Text variant="titleMedium" style={styles.errorTitle}>Memberships unavailable</Text>

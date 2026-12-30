@@ -1,15 +1,20 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { CameraView, useCameraPermissions } from "expo-camera";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  ActivityIndicator,
   ProgressBar,
   Snackbar,
   Text,
 } from "react-native-paper";
-import { createCheckIn, getCheckInsSince, getMembers } from "../../src/backend";
+import {
+  createCheckIn,
+  getCheckInsSince,
+  getMembers,
+  redeemMemberCheckInCode,
+} from "../../src/backend";
 import {
   Avatar,
   EmptyState,
@@ -23,8 +28,9 @@ import {
 } from "../../src/components";
 import { Member } from "../../src/data";
 import { LiquidGlassButton, LiquidGlassSurface } from "../../src/liquid-glass";
-import { HairlineFigure } from "../../src/hairline";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
+import { CheckInSkeleton, SkeletonBlock } from "../../src/skeleton";
+import { hapticSuccess } from "../../src/haptics";
 import { createCommonStyles, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
@@ -35,6 +41,7 @@ export default function CheckInScreen() {
   const styles = useMemo(() => createStyles(colors), [colors]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const { isDesktop, isWide } = useResponsiveLayout();
+  const [cameraPermission, requestCameraPermission] = useCameraPermissions();
 
   const [query, setQuery] = useState("");
   const [visibleMemberCount, setVisibleMemberCount] = useState(MEMBER_PAGE_SIZE);
@@ -47,6 +54,9 @@ export default function CheckInScreen() {
   const hasLoadedRef = useRef(false);
   const [savingMemberId, setSavingMemberId] = useState<string | null>(null);
   const [snackbar, setSnackbar] = useState<string | null>(null);
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const scanLockRef = useRef(false);
 
   const refresh = useCallback(async () => {
     if (!hasLoadedRef.current) setLoading(true);
@@ -119,10 +129,65 @@ export default function CheckInScreen() {
       );
       setCheckInCount((count) => count + 1);
       setSnackbar(`${member.name} checked in.`);
+      hapticSuccess();
     } catch (checkInError) {
       setError(checkInError instanceof Error ? checkInError.message : "Could not check in this member.");
     } finally {
       setSavingMemberId(null);
+    }
+  };
+
+  const openScanner = async () => {
+    try {
+      if (!cameraPermission?.granted) {
+        const permission = await requestCameraPermission();
+        if (!permission.granted) {
+          setError("Camera access is required to scan member passes.");
+          return;
+        }
+      }
+      setError(null);
+      setScannerOpen(true);
+    } catch (permissionError) {
+      setError(
+        permissionError instanceof Error
+          ? permissionError.message
+          : "Could not request camera access.",
+      );
+    }
+  };
+
+  const handleQrScan = async (code: string) => {
+    if (scanLockRef.current) return;
+    scanLockRef.current = true;
+    setScanning(true);
+    setError(null);
+    try {
+      const result = await redeemMemberCheckInCode(code);
+      const time = new Intl.DateTimeFormat("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+      }).format(new Date(result.checkedInAt));
+      setMembers((current) =>
+        current.map((member) =>
+          member.id === result.memberId
+            ? { ...member, lastVisit: `Today, ${time}` }
+            : member,
+        ),
+      );
+      setCheckedIn((current) =>
+        current.includes(result.memberId) ? current : [...current, result.memberId],
+      );
+      setCheckInCount((count) => count + 1);
+      setSnackbar(`${result.memberName} checked in.`);
+      hapticSuccess();
+      setScannerOpen(false);
+    } catch (scanError) {
+      setError(scanError instanceof Error ? scanError.message : "Could not check in this member.");
+      setScannerOpen(false);
+    } finally {
+      scanLockRef.current = false;
+      setScanning(false);
     }
   };
 
@@ -140,6 +205,13 @@ export default function CheckInScreen() {
 
         {/* Today Summary Strip */}
         <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={10}>
+          {loading ? (
+            <Panel style={styles.summaryCard}>
+              <SkeletonBlock width="42%" height={26} />
+              <SkeletonBlock width="68%" height={14} />
+              <SkeletonBlock width="100%" height={8} borderRadius={4} />
+            </Panel>
+          ) : (
           <Panel style={styles.summaryCard}>
             <View style={styles.summaryTop}>
               <View style={styles.summaryLeft}>
@@ -183,6 +255,7 @@ export default function CheckInScreen() {
               />
             </View>
           </Panel>
+          )}
         </MotionFadeSlide>
 
         {error ? (
@@ -204,6 +277,7 @@ export default function CheckInScreen() {
         ) : null}
 
         {/* Responsive Main Layout */}
+        {loading ? <CheckInSkeleton isDesktop={isDesktop} /> : (
         <MotionFadeSlide delay={100} duration={motionDuration.medium3} offset={12}>
           <View style={[styles.mainGrid, isDesktop && styles.mainGridDesktop]}>
             {/* Left Column: Manual Check-in */}
@@ -219,11 +293,7 @@ export default function CheckInScreen() {
                   placeholder="Search eligible members"
                 />
 
-                {loading ? (
-                  <Panel style={styles.statePanel}>
-                    <ActivityIndicator color={colors.primary} size="large" />
-                  </Panel>
-                ) : !availableMembers.length ? (
+                {!availableMembers.length ? (
                   <Panel style={styles.statePanel}>
                     <EmptyState
                       icon="account-search-outline"
@@ -280,7 +350,7 @@ export default function CheckInScreen() {
               </View>
             </View>
 
-            {/* Right Column: Checked in today + QR unavailable notice */}
+            {/* Right Column: Checked in today + QR scanner */}
             <View style={[styles.rightCol, isDesktop && styles.rightColDesktop]}>
               <View style={commonStyles.section}>
                 <SectionHeading
@@ -335,21 +405,44 @@ export default function CheckInScreen() {
               </View>
 
               <Panel tonal style={styles.qrNotice}>
-                <View style={styles.qrFigureWrap}>
-                  <HairlineFigure kind="checkin" plateColor={colors.surfaceContainer} height={110} />
-                </View>
-                <View style={styles.qrCopy}>
-                  <Text variant="titleSmall" style={styles.qrTitle}>
-                    QR pass scanning
-                  </Text>
-                  <Text variant="bodySmall" style={styles.qrSubtitle}>
-                    Camera QR scanning is not configured in this workspace. Use manual check-in above.
-                  </Text>
-                </View>
+                {scannerOpen ? (
+                  <>
+                    <CameraView
+                      style={styles.camera}
+                      facing="back"
+                      barcodeScannerSettings={{ barcodeTypes: ["qr"] }}
+                      onBarcodeScanned={scanning ? undefined : ({ data }) => void handleQrScan(data)}
+                    />
+                    <LiquidGlassButton
+                      variant="tinted"
+                      onPress={() => setScannerOpen(false)}
+                    >
+                      Close scanner
+                    </LiquidGlassButton>
+                  </>
+                ) : (
+                  <>
+                    <View style={styles.qrCopy}>
+                      <Text variant="titleSmall" style={styles.qrTitle}>
+                        Scan a member pass
+                      </Text>
+                      <Text variant="bodySmall" style={styles.qrSubtitle}>
+                        Pass codes expire after 30 seconds and can only be used once.
+                      </Text>
+                    </View>
+                    <LiquidGlassButton
+                      icon="qrcode-scan"
+                      onPress={() => void openScanner()}
+                    >
+                      Open scanner
+                    </LiquidGlassButton>
+                  </>
+                )}
               </Panel>
             </View>
           </View>
         </MotionFadeSlide>
+        )}
       </ScrollView>
 
       <Snackbar
@@ -524,15 +617,14 @@ const createStyles = (palette: Palette) =>
       color: palette.onSurfaceVariant,
     },
     qrNotice: {
-      flexDirection: "row",
-      alignItems: "center",
       gap: 12,
       padding: 16,
     },
-    qrFigureWrap: {
-      width: 96,
-      alignItems: "center",
-      justifyContent: "center",
+    camera: {
+      width: "100%",
+      height: 280,
+      overflow: "hidden",
+      borderRadius: radius.medium,
     },
     qrCopy: {
       flex: 1,

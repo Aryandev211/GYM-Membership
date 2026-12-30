@@ -1,3 +1,5 @@
+import { File } from "expo-file-system";
+import { Platform } from "react-native";
 import { Member, MemberStatus, MembershipPlan } from "./data";
 import { requireSupabase } from "./supabase";
 
@@ -510,10 +512,32 @@ export async function uploadMemberMedia(input: {
   folder: "avatars" | "posts";
   contentType: string;
 }): Promise<string> {
-  const response = await fetch(input.uri);
-  if (!response.ok) throw new Error("Could not read the selected media file.");
-  const file = await response.blob();
-  if (!file.size) throw new Error("The selected media file is empty.");
+  let fileBody: ArrayBuffer | ArrayBufferView | Blob;
+  let fileSize: number;
+  if (Platform.OS === "web") {
+    const response = await fetch(input.uri);
+    if (!response.ok) throw new Error("Could not read the selected media file.");
+    const blob = await response.blob();
+    fileBody = blob;
+    fileSize = blob.size;
+  } else {
+    const localFile = new File(input.uri);
+    fileSize = localFile.size;
+    if (fileSize > 50 * 1024 * 1024) {
+      throw new Error("Choose a media file smaller than 50 MB.");
+    }
+    try {
+      const bytes = await localFile.bytes();
+      fileBody = bytes;
+      fileSize = bytes.byteLength;
+    } catch {
+      throw new Error("Could not read the selected media file. Choose a local copy and try again.");
+    }
+  }
+  if (!fileSize) throw new Error("The selected media file is empty.");
+  if (fileSize > 50 * 1024 * 1024) {
+    throw new Error("Choose a media file smaller than 50 MB.");
+  }
   const normalizedMime = input.contentType
     .split(";")[0]
     .trim()
@@ -532,7 +556,7 @@ export async function uploadMemberMedia(input: {
   const path = `${input.userId}/${input.folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
   const { error } = await requireSupabase()
     .storage.from("member-media")
-    .upload(path, file, { contentType: normalizedMime, upsert: false });
+    .upload(path, fileBody, { contentType: normalizedMime, upsert: false });
   if (error) throw error;
   return path;
 }
@@ -772,4 +796,74 @@ export async function createCheckIn(memberId: string): Promise<void> {
   if (error) throw error;
   invalidateMembersCache();
   invalidateCheckInsCaches();
+}
+
+async function throwFunctionInvocationError(error: {
+  message: string;
+  context?: unknown;
+}): Promise<never> {
+  const response = error.context instanceof Response ? error.context : null;
+  if (response) {
+    let payload: unknown = null;
+    try {
+      payload = await response.clone().json();
+    } catch {
+      // Fall through to the SDK error when the response body is not JSON.
+    }
+    if (
+      payload &&
+      typeof payload === "object" &&
+      "error" in payload &&
+      typeof payload.error === "string"
+    ) {
+      throw new Error(payload.error);
+    }
+  }
+  throw new Error(error.message);
+}
+
+export async function createMemberCheckInCode(): Promise<{
+  code: string;
+  expiresAt: string;
+}> {
+  const { data, error } = await requireSupabase().functions.invoke("issue-member-checkin-code");
+  if (error) await throwFunctionInvocationError(error);
+  if (
+    !data ||
+    typeof data.code !== "string" ||
+    typeof data.expiresAt !== "string"
+  ) {
+    throw new Error("The check-in service returned an invalid code.");
+  }
+  return { code: data.code, expiresAt: data.expiresAt };
+}
+
+export async function redeemMemberCheckInCode(code: string): Promise<{
+  memberId: string;
+  checkInId: string;
+  memberName: string;
+  checkedInAt: string;
+}> {
+  const { data, error } = await requireSupabase().functions.invoke(
+    "redeem-member-checkin-code",
+    { body: { code } },
+  );
+  if (error) await throwFunctionInvocationError(error);
+  if (
+    !data ||
+    typeof data.memberId !== "string" ||
+    typeof data.checkInId !== "string" ||
+    typeof data.memberName !== "string" ||
+    typeof data.checkedInAt !== "string"
+  ) {
+    throw new Error("The check-in service returned an invalid result.");
+  }
+  invalidateMembersCache();
+  invalidateCheckInsCaches();
+  return {
+    memberId: data.memberId,
+    checkInId: data.checkInId,
+    memberName: data.memberName,
+    checkedInAt: data.checkedInAt,
+  };
 }

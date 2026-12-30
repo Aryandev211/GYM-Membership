@@ -23,6 +23,8 @@ import { HairlineFigure } from "../../src/hairline";
 import { LiquidGlassButton, LiquidGlassIconButton } from "../../src/liquid-glass";
 import { MemberAppShell } from "../../src/member-shell";
 import { AppleScrollReveal, motionDuration, MotionFadeSlide, MotionSpringPress } from "../../src/motion";
+import { CommunitySkeleton } from "../../src/skeleton";
+import { hapticLike } from "../../src/haptics";
 import { requireSupabase } from "../../src/supabase";
 import { fontFamilies, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
@@ -227,6 +229,7 @@ export default function MemberCommunityScreen() {
         memberId: currentMemberId,
         liked: post.likedByMe,
       });
+      if (nextLiked) hapticLike();
     } catch (likeError) {
       setPosts(prevPosts);
       setError(likeError instanceof Error ? likeError.message : "Could not update your like.");
@@ -292,7 +295,7 @@ export default function MemberCommunityScreen() {
       }
     >
       {loading || authLoading ? (
-        <Panel style={styles.statePanel}><ActivityIndicator color={colors.primary} /></Panel>
+        <CommunitySkeleton />
       ) : error && !account ? (
         <Panel style={styles.statePanel}>
           <MaterialCommunityIcons name="cloud-alert-outline" size={28} color={colors.error} />

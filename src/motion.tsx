@@ -23,8 +23,8 @@ export const motionDuration = {
   medium2: 420,
   medium3: 520,
   medium4: 620,
-  long1: 720,
-  long2: 840,
+  long1: 280,
+  long2: 300,
 } as const;
 
 /**

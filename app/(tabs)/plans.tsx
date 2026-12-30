@@ -3,7 +3,7 @@ import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
 import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { ActivityIndicator, Divider, ProgressBar, Text, TextInput } from "react-native-paper";
+import { Divider, ProgressBar, Text, TextInput } from "react-native-paper";
 import {
   CustomerPlan,
   getCustomerPlans,
@@ -20,6 +20,7 @@ import {
 import { LiquidGlassButton } from "../../src/liquid-glass";
 import { MembershipPlan } from "../../src/data";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
+import { PlansSkeleton } from "../../src/skeleton";
 import { createCommonStyles, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
@@ -173,9 +174,7 @@ export default function PlansScreen() {
           <SectionHeading title="Available tiers" />
 
           {loading ? (
-            <Panel style={styles.statePanel}>
-              <ActivityIndicator color={colors.primary} size="large" />
-            </Panel>
+            <PlansSkeleton isWide={isWide} />
           ) : error ? (
             <Panel style={styles.statePanel}>
               <EmptyState

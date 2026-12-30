@@ -1,10 +1,11 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
-import { ActivityIndicator, Text } from "react-native-paper";
+import { Text } from "react-native-paper";
 import {
   cancelMembershipAutoPay,
+  createMemberCheckInCode,
   getMemberPortalAccount,
   getMyMembershipOrders,
   MemberPortalAccount,
@@ -17,6 +18,8 @@ import { HairlineFigure } from "../../src/hairline";
 import { LiquidGlassButton, LiquidGlassIconButton } from "../../src/liquid-glass";
 import { MemberAppShell } from "../../src/member-shell";
 import { AppleScrollReveal, motionDuration, MotionFadeSlide } from "../../src/motion";
+import { PortalSkeleton, SkeletonBlock } from "../../src/skeleton";
+import { QrCode } from "../../src/qr-code";
 import { CurvedSheetTop, WaveRibbonBackground } from "../../src/pulse-wave";
 import { fontFamilies, glassElevation, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
@@ -30,6 +33,14 @@ export default function MemberPortalScreen() {
   const [account, setAccount] = useState<MemberPortalAccount | null>(null);
   const [orders, setOrders] = useState<MembershipOrderSummary[]>([]);
   const [loading, setLoading] = useState(true);
+  const hasLoadedRef = useRef(false);
+  const [checkInCode, setCheckInCode] = useState<string | null>(null);
+  const [checkInCodeExpiresAt, setCheckInCodeExpiresAt] = useState<string | null>(null);
+  const [checkInCodeLoading, setCheckInCodeLoading] = useState(false);
+  const [checkInCodeError, setCheckInCodeError] = useState<string | null>(null);
+  const [checkInCodeSeconds, setCheckInCodeSeconds] = useState(0);
+  const checkInCodeRequestRef = useRef(false);
+  const checkInCodeExpiryRef = useRef<number | null>(null);
   const [cancellingAutoPay, setCancellingAutoPay] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
@@ -37,7 +48,7 @@ export default function MemberPortalScreen() {
   const refresh = useCallback(async () => {
     if (!session) return;
     setError(null);
-    setLoading(true);
+    if (!hasLoadedRef.current) setLoading(true);
     try {
       const [nextAccount, nextOrders] = await Promise.all([
         getMemberPortalAccount(),
@@ -45,6 +56,7 @@ export default function MemberPortalScreen() {
       ]);
       setAccount(nextAccount);
       setOrders(nextOrders);
+      hasLoadedRef.current = true;
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load your membership.");
     } finally {
@@ -53,6 +65,59 @@ export default function MemberPortalScreen() {
   }, [session]);
 
   useFocusEffect(useCallback(() => void refresh(), [refresh]));
+
+  const refreshCheckInCode = useCallback(async () => {
+    if (checkInCodeRequestRef.current) return;
+    checkInCodeRequestRef.current = true;
+    setCheckInCodeLoading(true);
+    setCheckInCodeError(null);
+    try {
+      const result = await createMemberCheckInCode();
+      setCheckInCode(result.code);
+      setCheckInCodeExpiresAt(result.expiresAt);
+    } catch (codeError) {
+      setCheckInCodeError(
+        codeError instanceof Error ? codeError.message : "Could not load a check-in code.",
+      );
+    } finally {
+      checkInCodeRequestRef.current = false;
+      setCheckInCodeLoading(false);
+    }
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!account || account.status === "Expired") {
+        setCheckInCode(null);
+        setCheckInCodeExpiresAt(null);
+        setCheckInCodeError(null);
+        return;
+      }
+
+      void refreshCheckInCode();
+      const refreshInterval = setInterval(() => void refreshCheckInCode(), 20_000);
+      return () => clearInterval(refreshInterval);
+    }, [account?.id, account?.status, refreshCheckInCode]),
+  );
+
+  useEffect(() => {
+    if (!checkInCodeExpiresAt) {
+      checkInCodeExpiryRef.current = null;
+      setCheckInCodeSeconds(0);
+      return;
+    }
+
+    checkInCodeExpiryRef.current = Date.parse(checkInCodeExpiresAt);
+    const updateRemaining = () => {
+      const expiresAt = checkInCodeExpiryRef.current;
+      setCheckInCodeSeconds(
+        expiresAt ? Math.max(0, Math.ceil((expiresAt - Date.now()) / 1000)) : 0,
+      );
+    };
+    updateRemaining();
+    const countdown = setInterval(updateRemaining, 1000);
+    return () => clearInterval(countdown);
+  }, [checkInCodeExpiresAt]);
 
   if (!authLoading && isAdmin) return <Redirect href="/(tabs)" />;
   if (!authLoading && !session) return <Redirect href="/customer/login" />;
@@ -117,8 +182,8 @@ export default function MemberPortalScreen() {
       }
     >
       {loading || authLoading ? (
-        <Panel style={styles.statePanel}><ActivityIndicator color={colors.primary} /></Panel>
-      ) : error ? (
+        <PortalSkeleton isDesktop={isDesktop} />
+      ) : error && !hasLoadedRef.current ? (
         <Panel style={styles.statePanel}>
           <MaterialCommunityIcons name="cloud-alert-outline" size={30} color={colors.error} />
           <Text variant="titleMedium" style={styles.cardTitle}>Could not load your account</Text>
@@ -174,7 +239,13 @@ export default function MemberPortalScreen() {
                 <View style={styles.membershipWaveContent}>
                   <View style={styles.membershipHeader}>
                     <View style={styles.membershipCopy}>
-                      <Text style={styles.waveEyebrow}>Active pass</Text>
+                      <Text style={styles.waveEyebrow}>
+                        {account.status === "Expired"
+                          ? "Expired membership"
+                          : account.status === "Due soon"
+                            ? "Membership ending soon"
+                            : "Active pass"}
+                      </Text>
                       <Text style={styles.wavePlanTitle}>{account.plan}</Text>
                     </View>
                     <View style={[
@@ -249,12 +320,14 @@ export default function MemberPortalScreen() {
                     <LiquidGlassButton variant="primary" onPress={openPlans}>
                       {account.status === "Expired" ? "Renew membership" : "Change or extend plan"}
                     </LiquidGlassButton>
-                    <LiquidGlassButton
-                      variant="outline"
-                      onPress={() => router.replace("/customer/community")}
-                    >
-                      Open workouts
-                    </LiquidGlassButton>
+                    {isActive ? (
+                      <LiquidGlassButton
+                        variant="outline"
+                        onPress={() => router.replace("/customer/community")}
+                      >
+                        Open workouts
+                      </LiquidGlassButton>
+                    ) : null}
                   </View>
                 </View>
 
@@ -266,6 +339,46 @@ export default function MemberPortalScreen() {
               </View>
             </View>
           </MotionFadeSlide>
+
+          {isActive ? (
+            <AppleBentoCard style={styles.checkinPassCard}>
+              <Text variant="titleMedium" style={styles.cardTitle}>Live check-in pass</Text>
+              <Text variant="bodySmall" style={styles.subtitle}>
+                Show this rotating code to gym staff. Each code expires after 30 seconds and works once.
+              </Text>
+              {checkInCode && checkInCodeSeconds > 0 ? (
+                <View style={styles.checkinQr}>
+                  <QrCode value={checkInCode} size={220} />
+                </View>
+              ) : (
+                <View style={styles.checkinQr}>
+                  <SkeletonBlock width={184} height={184} borderRadius={radius.small} />
+                </View>
+              )}
+              <Text
+                variant="bodySmall"
+                style={checkInCodeError ? styles.error : styles.checkinPassStatus}
+              >
+                {checkInCodeError
+                  ? checkInCodeError
+                  : checkInCode && checkInCodeSeconds > 0
+                    ? `Refreshes in ${checkInCodeSeconds} seconds`
+                    : checkInCodeLoading
+                      ? "Creating a secure pass..."
+                      : "Pass expired. Refresh to continue."}
+              </Text>
+              <LiquidGlassButton
+                icon="refresh"
+                variant="tinted"
+                size="small"
+                loading={checkInCodeLoading}
+                disabled={checkInCodeLoading}
+                onPress={() => void refreshCheckInCode()}
+              >
+                Refresh pass
+              </LiquidGlassButton>
+            </AppleBentoCard>
+          ) : null}
 
           <AppleScrollReveal delay={80} offset={20}>
             <View style={styles.featureGrid}>
@@ -306,6 +419,7 @@ export default function MemberPortalScreen() {
         </>
       )}
 
+      {error && hasLoadedRef.current ? <Text style={styles.error}>{error}</Text> : null}
       {notice ? <Text style={styles.error}>{notice}</Text> : null}
     </MemberAppShell>
   );
@@ -432,6 +546,16 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   autoPayCopy: { flex: 1, gap: 2 },
   featureGrid: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
   featureCard: { flex: 1, minWidth: 260, padding: 22, gap: 10 },
+  checkinPassCard: { alignItems: "center", padding: 22, gap: 12 },
+  checkinQr: {
+    width: 228,
+    height: 228,
+    alignItems: "center",
+    justifyContent: "center",
+    backgroundColor: "#FFFFFF",
+    borderRadius: radius.medium,
+  },
+  checkinPassStatus: { color: palette.onSurfaceVariant, textAlign: "center" },
   featureAction: { marginTop: 4, alignItems: "flex-start" },
   error: { color: palette.error, fontSize: 13 },
 });

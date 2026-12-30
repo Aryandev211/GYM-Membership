@@ -4,7 +4,6 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import { Alert, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import {
-  ActivityIndicator,
   Divider,
   Menu,
   Text,
@@ -33,6 +32,7 @@ import {
   LiquidGlassSurface,
 } from "../../src/liquid-glass";
 import { MotionBar, MotionFadeSlide, motionDuration, MotionSpringPress } from "../../src/motion";
+import { OverviewSkeleton } from "../../src/skeleton";
 import {
   createCommonStyles,
   fontFamilies,
@@ -223,19 +223,8 @@ export default function OverviewScreen() {
           </LiquidGlassSurface>
         ) : null}
 
-        {loading ? (
-          <LiquidGlassSurface
-            effect="clear"
-            borderRadius={radius.pill}
-            style={styles.syncChip}
-          >
-            <ActivityIndicator color={colors.primary} size={14} />
-            <Text variant="labelMedium" style={styles.syncText}>
-              Syncing club data...
-            </Text>
-          </LiquidGlassSurface>
-        ) : null}
-
+        {loading ? <OverviewSkeleton isDesktop={isDesktop} /> : (
+          <>
         {/* KPI Metric Grid */}
         <MotionFadeSlide delay={40} duration={motionDuration.medium2} offset={10}>
           {isDesktop ? (
@@ -500,6 +489,8 @@ export default function OverviewScreen() {
             </View>
           </View>
         </MotionFadeSlide>
+          </>
+        )}
 
         <View style={styles.footer}>
           <MaterialCommunityIcons
@@ -545,17 +536,6 @@ const createStyles = (palette: Palette) =>
     errorText: {
       flex: 1,
       color: palette.error,
-    },
-    syncChip: {
-      flexDirection: "row",
-      alignItems: "center",
-      alignSelf: "flex-start",
-      gap: 8,
-      paddingHorizontal: 14,
-      paddingVertical: 7,
-    },
-    syncText: {
-      color: palette.onSurfaceVariant,
     },
     kpiGrid: {
       overflow: "hidden",
