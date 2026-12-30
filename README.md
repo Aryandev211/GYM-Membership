@@ -18,14 +18,19 @@ For a connected Android device, enable USB debugging and run `npm run android`.
 - **Members:** searchable member directory, membership status, and member management for adding, updating, renewing, and removing members.
 - **Profile:** edit the gym admin's name, username, phone number, and email; the admin account type is read-only.
 - **Check-in:** persistent manual attendance records and a staff camera scanner for rotating member QR passes. Codes expire after 30 seconds and are redeemable once.
+- **Offline check-in:** staff can use a roster cached for up to 24 hours, queue time-stamped check-ins, and sync them idempotently when connectivity returns. Rejected records stay flagged for review.
 - **Plans:** membership tiers, pricing, included features, and live member counts.
-- **Customer memberships:** public INR plan catalog with 1-, 3-, 6-, and 12-month terms, self-sign-up, email and phone verification, profile management, a live QR check-in pass, and optional Razorpay auto-pay.
-- **Member community:** verified active members can share workout photos/videos, like posts, and comment.
+- **Customer memberships:** public INR plan catalog with 1-, 3-, 6-, and 12-month terms, self-sign-up, email and phone verification, profile management, a live QR pass, optional Razorpay auto-pay, local expiry reminders, visit streak/history, and payment receipts.
+- **Offline member portal:** the last loaded plan, expiry date, visit history, and receipts remain available with a visible last-updated time. The QR pass is hidden offline and tells members to ask staff to check them in.
+- **Member community:** verified active members can share workout photos/videos, like posts, comment, report posts, and block other members. Staff can review reports and remove posts.
+- **Account privacy and monitoring:** members can delete their account; membership payment and attendance records are anonymized and retained. Optional Sentry reporting is controlled by an environment variable.
 - **Feedback and motion:** native haptics for check-ins, confirmed payments, and likes, with shorter 280–300 ms reveal animations.
 
 The app uses Supabase Authentication and a PostgreSQL database. Admin sign-in is required to view or change gym administration data. Customer payments use Razorpay after the provider setup below. QR codes contain random, short-lived tokens that are verified and consumed on the server; a screenshot shared before expiry can still be used by someone else, so staff should scan the member's live app pass.
 
 The staff scanner requires camera permission; on web, use HTTPS or localhost and allow camera access in the browser.
+
+Class booking is not wired into this repository: it currently has no class-booking tables or data source, so no placeholder booking list is shown.
 
 The app uses a fixed dark theme applied consistently across the login screen and all workspace pages.
 
@@ -95,6 +100,37 @@ To publish the web app, run `npm run build:web`, then push the changes to the br
 3. Confirm the check-in appears in the staff screen. A used or expired code should be rejected; the member can present the refreshed pass.
 4. On a physical phone, confirm haptics after a check-in, confirmed payment, and like. Web has no haptic feedback.
 
+## Deploying member history, offline check-in, safety, and account deletion
+
+Apply [`20261230140000_member_feature_support.sql`](./supabase/migrations/20261230140000_member_feature_support.sql) before updating the app. It adds member check-in history access, server-side timestamp/idempotency validation, community blocks/reports and policies, and payment-history retention for account deletion.
+
+- **Existing project managed with Supabase CLI:** run `npx supabase db push` from the linked repository.
+- **Existing project migrated in the SQL Editor:** run only the new migration file once. Do not rerun earlier migrations, or also apply it through the CLI.
+- **New project:** run every migration in filename order.
+
+Deploy the member deletion function:
+
+```bash
+npx supabase functions deploy delete-member-account
+```
+
+It uses Supabase's server-provided environment variables and the existing Razorpay server secrets to stop auto-pay before deletion. Never add a service-role or Razorpay secret to the app. Deletion removes the sign-in, member profile, community posts/media, and personal identifiers; it preserves payment and attendance records under an anonymized member record. An active paid auto-pay subscription is stopped at the end of its current term.
+
+The staff roster cache contains only member ID, name, and expiry date, expires after 24 hours, and is cleared on sign-out. The offline check-in queue retains only its unique ID, member ID, and original timestamp until the server confirms the check-in; this prevents attendance loss if staff signs out before reconnecting. Another authorized staff session on that device can sync it. Server rejections remain marked for staff review. The SQL migration must be applied before the updated staff app uses timestamped check-in RPCs.
+
+Member expiry reminders are scheduled locally on the device for 9:00 AM, seven days and one day before expiry, after notification permission is granted. They do not require Expo push tokens or a server scheduler. The notification opens the membership plans page. The portal cache is cleared when the member signs out.
+
+Native PDF receipts open the system share sheet so the member can save or share the PDF; on web, **Save PDF** opens the browser print dialog, where the member can save it as a PDF.
+
+## Crash reporting and tests
+
+Set `EXPO_PUBLIC_SENTRY_DSN` in the local environment and the EAS/Vercel environment to enable Sentry. Leave it empty to keep reporting disabled. To upload source maps and remove the Sentry build warning, also set `SENTRY_ORG`, `SENTRY_PROJECT`, and `SENTRY_AUTH_TOKEN` as build-time secrets; never expose the auth token with an `EXPO_PUBLIC_` variable. Rebuild installed native apps after changing the Sentry or notifications config plugin. Run the focused date, receipt, and offline-idempotency tests with:
+
+```bash
+npm test
+npm run typecheck
+```
+
 ## Customer account, checkout, and community setup
 
 1. In Supabase **Authentication → Providers → Email**, enable email sign-in and email confirmations. Supabase's default email sender is restricted and rate-limited; configure a custom SMTP provider under **Authentication → Emails** to deliver confirmation messages reliably.
@@ -107,13 +143,14 @@ To publish the web app, run `npm run build:web`, then push the changes to the br
    supabase secrets set RAZORPAY_KEY_ID=your_key_id RAZORPAY_KEY_SECRET=your_key_secret RAZORPAY_WEBHOOK_SECRET=your_webhook_secret
    ```
 
-6. Deploy the checkout, QR check-in, and webhook functions:
+6. Deploy the checkout, QR check-in, account deletion, and webhook functions:
 
    ```bash
    supabase functions deploy create-membership-checkout
    supabase functions deploy cancel-membership-autopay
    supabase functions deploy issue-member-checkin-code
    supabase functions deploy redeem-member-checkin-code
+   supabase functions deploy delete-member-account
    supabase functions deploy razorpay-webhook --no-verify-jwt
    ```
 
@@ -125,4 +162,4 @@ Razorpay subscriptions are created with a finite 999-cycle limit. This supports 
 
 ## Stable web deployment (Vercel)
 
-Import this repository into Vercel and deploy with the included `vercel.json`. Add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (or `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) to the Vercel project's environment variables before deploying. Use the resulting stable Vercel domain in Supabase **Authentication → URL Configuration** as the Site URL, and add `https://<your-vercel-domain>/customer/auth-callback` to Redirect URLs. In Google Cloud, add the stable app origin under **Authorized JavaScript origins**; keep the Supabase `/auth/v1/callback` URL as the OAuth client's **Authorized redirect URI**. Keep the Expo tunnel callback only for development.
+Import this repository into Vercel and deploy with the included `vercel.json`. Add `EXPO_PUBLIC_SUPABASE_URL` and `EXPO_PUBLIC_SUPABASE_ANON_KEY` (or `EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY`) to the Vercel project's environment variables before deploying. Add `EXPO_PUBLIC_SENTRY_DSN` only if you want Sentry reporting on web. Use the resulting stable Vercel domain in Supabase **Authentication → URL Configuration** as the Site URL, and add `https://<your-vercel-domain>/customer/auth-callback` to Redirect URLs. In Google Cloud, add the stable app origin under **Authorized JavaScript origins**; keep the Supabase `/auth/v1/callback` URL as the OAuth client's **Authorized redirect URI**. Keep the Expo tunnel callback only for development.

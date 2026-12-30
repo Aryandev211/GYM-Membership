@@ -48,6 +48,7 @@ export default function WorkspaceLayout() {
             <Stack.Screen name="members" />
             <Stack.Screen name="checkin" />
             <Stack.Screen name="plans" />
+            <Stack.Screen name="moderation" />
             <Stack.Screen name="profile" />
           </Stack>
         </View>

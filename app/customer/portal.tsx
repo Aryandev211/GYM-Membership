@@ -1,14 +1,21 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import NetInfo from "@react-native-community/netinfo";
+import * as Brightness from "expo-brightness";
+import * as Print from "expo-print";
+import * as Sharing from "expo-sharing";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { StyleSheet, View } from "react-native";
+import { Platform, StyleSheet, View } from "react-native";
 import { Text } from "react-native-paper";
 import {
   cancelMembershipAutoPay,
   createMemberCheckInCode,
+  getMemberVisitHistory,
   getMemberPortalAccount,
+  getMyPaymentReceipts,
   getMyMembershipOrders,
   MemberPortalAccount,
+  MemberPaymentReceipt,
   MembershipOrderSummary,
 } from "../../src/backend";
 import { useAuth } from "../../src/auth";
@@ -20,9 +27,20 @@ import { MemberAppShell } from "../../src/member-shell";
 import { AppleScrollReveal, motionDuration, MotionFadeSlide } from "../../src/motion";
 import { PortalSkeleton, SkeletonBlock } from "../../src/skeleton";
 import { QrCode } from "../../src/qr-code";
+import { getLocalDateKey, getMonthCalendarDays, getVisitDateKeys, getWeeklyVisitStreak, MemberVisit } from "../../src/member-stats";
+import { readLocalCache, writeLocalCache } from "../../src/local-cache";
+import { createReceiptHtml, formatReceiptAmount } from "../../src/receipts";
+import { cancelMembershipExpiryReminders, scheduleMembershipExpiryReminders } from "../../src/expiry-reminders";
 import { CurvedSheetTop, WaveRibbonBackground } from "../../src/pulse-wave";
 import { fontFamilies, glassElevation, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
+
+type CachedPortalData = {
+  account: Pick<MemberPortalAccount, "id" | "name" | "plan" | "membershipExpiresAt" | "status" | "displayName"> | null;
+  visits: MemberVisit[];
+  totalVisits: number;
+  receipts: MemberPaymentReceipt[];
+};
 
 export default function MemberPortalScreen() {
   const router = useRouter();
@@ -32,6 +50,14 @@ export default function MemberPortalScreen() {
   const { session, isAdmin, loading: authLoading } = useAuth();
   const [account, setAccount] = useState<MemberPortalAccount | null>(null);
   const [orders, setOrders] = useState<MembershipOrderSummary[]>([]);
+  const [visits, setVisits] = useState<MemberVisit[]>([]);
+  const [totalVisits, setTotalVisits] = useState(0);
+  const [receipts, setReceipts] = useState<MemberPaymentReceipt[]>([]);
+  const [cachedDataUpdatedAt, setCachedDataUpdatedAt] = useState<string | null>(null);
+  const [showCachedData, setShowCachedData] = useState(false);
+  const [networkAvailable, setNetworkAvailable] = useState<boolean | null>(null);
+  const [reminderStatus, setReminderStatus] = useState<"scheduled" | "permission-denied" | "unsupported" | null>(null);
+  const [receiptLoadingId, setReceiptLoadingId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const hasLoadedRef = useRef(false);
   const [checkInCode, setCheckInCode] = useState<string | null>(null);
@@ -44,21 +70,108 @@ export default function MemberPortalScreen() {
   const [cancellingAutoPay, setCancellingAutoPay] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const [brightnessError, setBrightnessError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const unsubscribe = NetInfo.addEventListener((state) => {
+      setNetworkAvailable(state.isConnected === true && state.isInternetReachable !== false);
+    });
+    return unsubscribe;
+  }, []);
 
   const refresh = useCallback(async () => {
     if (!session) return;
     setError(null);
     if (!hasLoadedRef.current) setLoading(true);
     try {
-      const [nextAccount, nextOrders] = await Promise.all([
+      const connection = await NetInfo.fetch();
+      if (connection.isConnected === false || connection.isInternetReachable === false) {
+        throw new Error("No internet connection.");
+      }
+      const [nextAccount, nextOrders, nextReceipts] = await Promise.all([
         getMemberPortalAccount(),
         getMyMembershipOrders(),
+        getMyPaymentReceipts(),
       ]);
+      const history = nextAccount
+        ? await getMemberVisitHistory(nextAccount.id)
+        : { visits: [], totalVisits: 0 };
       setAccount(nextAccount);
       setOrders(nextOrders);
+      setVisits(history.visits);
+      setTotalVisits(history.totalVisits);
+      setReceipts(nextReceipts);
+      setShowCachedData(false);
       hasLoadedRef.current = true;
+      if (nextAccount) {
+        try {
+          const cachedValue: CachedPortalData = {
+            account: {
+              id: nextAccount.id,
+              name: nextAccount.name,
+              plan: nextAccount.plan,
+              membershipExpiresAt: nextAccount.membershipExpiresAt,
+              status: nextAccount.status,
+              displayName: nextAccount.displayName,
+            },
+            visits: history.visits,
+            totalVisits: history.totalVisits,
+            receipts: nextReceipts,
+          };
+          setCachedDataUpdatedAt(await writeLocalCache(`member-portal:${session.user.id}`, cachedValue));
+        } catch (cacheError) {
+          setNotice(
+            cacheError instanceof Error
+              ? `Your account loaded, but offline history could not be saved: ${cacheError.message}`
+              : "Your account loaded, but offline history could not be saved.",
+          );
+        }
+        try {
+          setReminderStatus(
+            await scheduleMembershipExpiryReminders(session.user.id, nextAccount.membershipExpiresAt),
+          );
+        } catch (reminderError) {
+          setNotice(
+            reminderError instanceof Error
+              ? `Membership loaded, but expiry reminders could not be scheduled: ${reminderError.message}`
+              : "Membership loaded, but expiry reminders could not be scheduled.",
+          );
+        }
+      } else {
+        await cancelMembershipExpiryReminders(session.user.id);
+      }
     } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Could not load your membership.");
+      try {
+        const cached = await readLocalCache<CachedPortalData>(`member-portal:${session.user.id}`);
+        if (cached) {
+          const cachedAccount = cached.value.account;
+          setAccount(cachedAccount
+            ? {
+                ...cachedAccount,
+                email: "",
+                username: "",
+                bio: "",
+                avatarUrl: null,
+              }
+            : null);
+          setOrders([]);
+          setVisits(cached.value.visits);
+          setTotalVisits(cached.value.totalVisits);
+          setReceipts(cached.value.receipts);
+          setCachedDataUpdatedAt(cached.savedAt);
+          setShowCachedData(true);
+          hasLoadedRef.current = true;
+          setError(null);
+        } else {
+          setError(loadError instanceof Error ? loadError.message : "Could not load your membership.");
+        }
+      } catch (cacheError) {
+        setError(
+          cacheError instanceof Error
+            ? `Could not read your saved membership data: ${cacheError.message}`
+            : "Could not read your saved membership data.",
+        );
+      }
     } finally {
       setLoading(false);
     }
@@ -72,6 +185,13 @@ export default function MemberPortalScreen() {
     setCheckInCodeLoading(true);
     setCheckInCodeError(null);
     try {
+      const connection = await NetInfo.fetch();
+      if (connection.isConnected === false || connection.isInternetReachable === false) {
+        setCheckInCode(null);
+        setCheckInCodeExpiresAt(null);
+        setCheckInCodeError("You are offline. Ask staff to check you in.");
+        return;
+      }
       const result = await createMemberCheckInCode();
       setCheckInCode(result.code);
       setCheckInCodeExpiresAt(result.expiresAt);
@@ -93,11 +213,17 @@ export default function MemberPortalScreen() {
         setCheckInCodeError(null);
         return;
       }
+      if (showCachedData || networkAvailable === false) {
+        setCheckInCode(null);
+        setCheckInCodeExpiresAt(null);
+        setCheckInCodeError("You are offline. Ask staff to check you in.");
+        return;
+      }
 
       void refreshCheckInCode();
       const refreshInterval = setInterval(() => void refreshCheckInCode(), 20_000);
       return () => clearInterval(refreshInterval);
-    }, [account?.id, account?.status, refreshCheckInCode]),
+    }, [account?.id, account?.status, networkAvailable, refreshCheckInCode, showCachedData]),
   );
 
   useEffect(() => {
@@ -119,6 +245,55 @@ export default function MemberPortalScreen() {
     return () => clearInterval(countdown);
   }, [checkInCodeExpiresAt]);
 
+  const isOffline = showCachedData || networkAvailable === false;
+  const isPassVisible = Boolean(
+    account &&
+      account.status !== "Expired" &&
+      !isOffline &&
+      checkInCode &&
+      checkInCodeSeconds > 0,
+  );
+
+  useEffect(() => {
+    if (!isPassVisible || Platform.OS === "web") return;
+    let active = true;
+    let originalBrightness: number | null = null;
+    const restoreBrightness = async () => {
+      if (originalBrightness === null) return;
+      try {
+        await Brightness.setBrightnessAsync(originalBrightness);
+      } catch (restoreError) {
+        console.error("Could not restore screen brightness:", restoreError);
+      }
+    };
+
+    void (async () => {
+      try {
+        if (!(await Brightness.isAvailableAsync())) return;
+        originalBrightness = await Brightness.getBrightnessAsync();
+        if (!active) {
+          await restoreBrightness();
+          return;
+        }
+        await Brightness.setBrightnessAsync(1);
+        if (!active) await restoreBrightness();
+      } catch (brightnessError) {
+        if (active) {
+          setBrightnessError(
+            brightnessError instanceof Error
+              ? brightnessError.message
+              : "Could not raise screen brightness for the check-in pass.",
+          );
+        }
+      }
+    })();
+
+    return () => {
+      active = false;
+      void restoreBrightness();
+    };
+  }, [isPassVisible]);
+
   if (!authLoading && isAdmin) return <Redirect href="/(tabs)" />;
   if (!authLoading && !session) return <Redirect href="/customer/login" />;
 
@@ -136,6 +311,11 @@ export default function MemberPortalScreen() {
     currentAutoPay &&
       ["pending", "active"].includes(currentAutoPay.autoRenewStatus),
   );
+  const visitDates = getVisitDateKeys(visits);
+  const monthDate = new Date();
+  const monthDays = getMonthCalendarDays(monthDate);
+  const currentMonthKey = `${monthDate.getFullYear()}-${String(monthDate.getMonth() + 1).padStart(2, "0")}`;
+  const monthVisitCount = [...visitDates].filter((date) => date.startsWith(`${currentMonthKey}-`)).length;
 
   const openPlans = () => {
     if (!emailVerified || !phoneVerified) {
@@ -143,6 +323,37 @@ export default function MemberPortalScreen() {
       return;
     }
     router.push("/customer");
+  };
+
+  const downloadReceipt = async (receipt: MemberPaymentReceipt) => {
+    setError(null);
+    setReceiptLoadingId(receipt.id);
+    try {
+      const html = createReceiptHtml({
+        receiptNumber: receipt.orderId,
+        planName: `${receipt.planName} · ${receipt.durationMonths} month${receipt.durationMonths === 1 ? "" : "s"}`,
+        paidAt: receipt.paidAt,
+        amountPaise: receipt.amountPaise,
+        paymentId: receipt.paymentId,
+      });
+      if (Platform.OS === "web") {
+        await Print.printAsync({ html });
+      } else {
+        const file = await Print.printToFileAsync({ html });
+        if (!(await Sharing.isAvailableAsync())) {
+          throw new Error("PDF sharing is unavailable on this device.");
+        }
+        await Sharing.shareAsync(file.uri, {
+          mimeType: "application/pdf",
+          dialogTitle: "Save or share payment receipt",
+          UTI: "com.adobe.pdf",
+        });
+      }
+    } catch (receiptError) {
+      setError(receiptError instanceof Error ? receiptError.message : "Could not create the payment receipt.");
+    } finally {
+      setReceiptLoadingId(null);
+    }
   };
 
   const stopAutoPay = async () => {
@@ -161,6 +372,18 @@ export default function MemberPortalScreen() {
       setNotice(cancelError instanceof Error ? cancelError.message : "Could not cancel auto-pay.");
     } finally {
       setCancellingAutoPay(false);
+    }
+  };
+
+  const enableExpiryReminders = async () => {
+    if (!session?.user.id || !account) return;
+    setError(null);
+    try {
+      setReminderStatus(
+        await scheduleMembershipExpiryReminders(session.user.id, account.membershipExpiresAt),
+      );
+    } catch (reminderError) {
+      setError(reminderError instanceof Error ? reminderError.message : "Could not enable renewal reminders.");
     }
   };
 
@@ -232,6 +455,20 @@ export default function MemberPortalScreen() {
         </MotionFadeSlide>
       ) : (
         <>
+          {isOffline ? (
+            <Panel style={styles.offlineBanner}>
+              <MaterialCommunityIcons name="wifi-off" size={20} color={colors.onPrimaryContainer} />
+              <View style={styles.offlineCopy}>
+                <Text variant="titleSmall" style={styles.offlineTitle}>Offline membership info</Text>
+                <Text variant="bodySmall" style={styles.subtitle}>
+                  {showCachedData && cachedDataUpdatedAt
+                    ? `Showing saved plan, expiry, visits, and receipts. Last updated ${new Date(cachedDataUpdatedAt).toLocaleString()}.`
+                    : "Your plan details are currently available, but the latest visit and receipt updates need a connection."}
+                </Text>
+              </View>
+            </Panel>
+          ) : null}
+
           <MotionFadeSlide delay={40} duration={motionDuration.long1} offset={16}>
             <View style={[styles.membershipShell, account.status === "Expired" && styles.expiredCard]}>
               <View style={styles.membershipWaveTop}>
@@ -315,6 +552,20 @@ export default function MemberPortalScreen() {
                       ) : null}
                     </View>
                   ) : null}
+                  {reminderStatus === "scheduled" ? (
+                    <Text variant="bodySmall" style={styles.subtitle}>
+                      Expiry reminders are set for 7 days and 1 day before your membership ends.
+                    </Text>
+                  ) : reminderStatus === "permission-denied" ? (
+                    <View style={styles.reminderRow}>
+                      <Text variant="bodySmall" style={[styles.subtitle, styles.reminderCopy]}>
+                        Notifications are off. Enable them to get renewal reminders.
+                      </Text>
+                      <LiquidGlassButton size="small" variant="tinted" onPress={() => void enableExpiryReminders()}>
+                        Enable
+                      </LiquidGlassButton>
+                    </View>
+                  ) : null}
 
                   <View style={styles.membershipActions}>
                     <LiquidGlassButton variant="primary" onPress={openPlans}>
@@ -340,7 +591,15 @@ export default function MemberPortalScreen() {
             </View>
           </MotionFadeSlide>
 
-          {isActive ? (
+          {isActive && isOffline ? (
+            <AppleBentoCard style={styles.checkinOfflineCard}>
+              <MaterialCommunityIcons name="wifi-off" size={28} color={colors.error} />
+              <Text variant="titleMedium" style={styles.cardTitle}>You&apos;re offline</Text>
+              <Text variant="bodyMedium" style={[styles.subtitle, styles.centeredText]}>
+                Your secure QR pass needs a connection. Ask staff to check you in.
+              </Text>
+            </AppleBentoCard>
+          ) : isActive ? (
             <AppleBentoCard style={styles.checkinPassCard}>
               <Text variant="titleMedium" style={styles.cardTitle}>Live check-in pass</Text>
               <Text variant="bodySmall" style={styles.subtitle}>
@@ -377,8 +636,80 @@ export default function MemberPortalScreen() {
               >
                 Refresh pass
               </LiquidGlassButton>
+              {brightnessError ? <Text style={styles.error}>{brightnessError}</Text> : null}
             </AppleBentoCard>
           ) : null}
+
+          <View style={styles.historyGrid}>
+            <AppleBentoCard style={styles.historyCard}>
+              <Text variant="titleMedium" style={styles.cardTitle}>Visit history</Text>
+              <View style={styles.visitSummary}>
+                <View style={styles.visitStat}>
+                  <Text variant="headlineSmall" style={styles.visitNumber}>{totalVisits}</Text>
+                  <Text variant="bodySmall" style={styles.subtitle}>Total visits</Text>
+                </View>
+                <View style={styles.visitStat}>
+                  <Text variant="headlineSmall" style={styles.visitNumber}>
+                    {getWeeklyVisitStreak(visits)}
+                  </Text>
+                  <Text variant="bodySmall" style={styles.subtitle}>Week streak</Text>
+                </View>
+                <View style={styles.visitStat}>
+                  <Text variant="headlineSmall" style={styles.visitNumber}>{monthVisitCount}</Text>
+                  <Text variant="bodySmall" style={styles.subtitle}>This month</Text>
+                </View>
+              </View>
+              <Text variant="titleSmall" style={styles.calendarTitle}>
+                {monthDate.toLocaleDateString(undefined, { month: "long", year: "numeric" })}
+              </Text>
+              <View style={styles.calendarGrid}>
+                {["M", "T", "W", "T", "F", "S", "S"].map((day, index) => (
+                  <Text key={`${day}-${index}`} style={styles.calendarWeekday}>{day}</Text>
+                ))}
+                {monthDays.map((date, index) => {
+                  if (!date) return <View key={`empty-${index}`} style={styles.calendarCell} />;
+                  const key = getLocalDateKey(date);
+                  const visited = visitDates.has(key);
+                  const today = key === getLocalDateKey(new Date());
+                  return (
+                    <View key={key} style={[styles.calendarCell, today && styles.calendarToday]}>
+                      <Text style={[styles.calendarDate, visited && styles.calendarVisited]}>
+                        {date.getDate()}
+                      </Text>
+                      {visited ? <View style={styles.visitDot} /> : null}
+                    </View>
+                  );
+                })}
+              </View>
+            </AppleBentoCard>
+
+            <AppleBentoCard style={styles.historyCard}>
+              <Text variant="titleMedium" style={styles.cardTitle}>Payment receipts</Text>
+              {!receipts.length ? (
+                <Text variant="bodySmall" style={styles.subtitle}>Confirmed membership payments will appear here.</Text>
+              ) : (
+                receipts.map((receipt) => (
+                  <View key={receipt.id} style={styles.receiptRow}>
+                    <View style={styles.receiptCopy}>
+                      <Text variant="titleSmall" style={styles.cardSubTitle}>{receipt.planName}</Text>
+                      <Text variant="bodySmall" style={styles.subtitle}>
+                        {new Date(receipt.paidAt).toLocaleDateString()} · {formatReceiptAmount(receipt.amountPaise)}
+                      </Text>
+                    </View>
+                    <LiquidGlassButton
+                      size="small"
+                      variant="tinted"
+                      loading={receiptLoadingId === receipt.id}
+                      disabled={receiptLoadingId !== null}
+                      onPress={() => void downloadReceipt(receipt)}
+                    >
+                      {Platform.OS === "web" ? "Save PDF" : "Get PDF"}
+                    </LiquidGlassButton>
+                  </View>
+                ))
+              )}
+            </AppleBentoCard>
+          </View>
 
           <AppleScrollReveal delay={80} offset={20}>
             <View style={styles.featureGrid}>
@@ -434,6 +765,15 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   },
   centeredText: { textAlign: "center", maxWidth: 440 },
   statePanel: { minHeight: 180, alignItems: "center", justifyContent: "center", gap: 14, padding: 24 },
+  offlineBanner: {
+    flexDirection: "row",
+    alignItems: "flex-start",
+    gap: 12,
+    padding: 14,
+    backgroundColor: withAlpha(palette.primary, 0.18),
+  },
+  offlineCopy: { flex: 1, gap: 4 },
+  offlineTitle: { color: palette.onSurface, fontFamily: fontFamilies.medium, fontWeight: "700" },
   emptyPanel: { alignItems: "center", gap: 14, padding: 28, width: "100%" },
   cardTitle: {
     color: palette.onSurface,
@@ -543,10 +883,28 @@ const createStyles = (palette: Palette) => StyleSheet.create({
     borderRadius: radius.medium,
     backgroundColor: palette.surfaceContainer,
   },
+  reminderRow: { flexDirection: "row", alignItems: "center", gap: 10 },
+  reminderCopy: { flex: 1 },
   autoPayCopy: { flex: 1, gap: 2 },
   featureGrid: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
   featureCard: { flex: 1, minWidth: 260, padding: 22, gap: 10 },
   checkinPassCard: { alignItems: "center", padding: 22, gap: 12 },
+  checkinOfflineCard: { alignItems: "center", padding: 24, gap: 12 },
+  historyGrid: { flexDirection: "row", flexWrap: "wrap", gap: 16 },
+  historyCard: { flexGrow: 1, flexBasis: 320, padding: 20, gap: 14 },
+  visitSummary: { flexDirection: "row", justifyContent: "space-between", gap: 12 },
+  visitStat: { flex: 1, gap: 2 },
+  visitNumber: { color: palette.onSurface, fontFamily: fontFamilies.bold, fontWeight: "700", fontVariant: ["tabular-nums"] },
+  calendarTitle: { color: palette.onSurface, fontFamily: fontFamilies.medium, fontWeight: "600" },
+  calendarGrid: { flexDirection: "row", flexWrap: "wrap" },
+  calendarWeekday: { width: "14.2857%", color: palette.onSurfaceVariant, textAlign: "center", paddingVertical: 6, fontSize: 12 },
+  calendarCell: { width: "14.2857%", minHeight: 38, alignItems: "center", justifyContent: "center", borderRadius: radius.small },
+  calendarToday: { backgroundColor: withAlpha(palette.primary, 0.16) },
+  calendarDate: { color: palette.onSurfaceVariant, fontSize: 13, fontVariant: ["tabular-nums"] },
+  calendarVisited: { color: palette.primary, fontFamily: fontFamilies.bold, fontWeight: "700" },
+  visitDot: { position: "absolute", bottom: 3, width: 4, height: 4, borderRadius: radius.pill, backgroundColor: palette.primary },
+  receiptRow: { flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: palette.outlineVariant },
+  receiptCopy: { flex: 1, gap: 2 },
   checkinQr: {
     width: 228,
     height: 228,

@@ -2,6 +2,8 @@ import { Session } from "@supabase/supabase-js";
 import { PropsWithChildren, createContext, useContext, useEffect, useState } from "react";
 import { AppState } from "react-native";
 import { requireSupabase, supabase } from "./supabase";
+import { clearLocalCaches } from "./local-cache";
+import { cancelMembershipExpiryReminders } from "./expiry-reminders";
 
 type AuthContextValue = {
   session: Session | null;
@@ -10,7 +12,7 @@ type AuthContextValue = {
   isMember: boolean;
   loading: boolean;
   error: string | null;
-  signOut: () => Promise<void>;
+  signOut: (localOnly?: boolean) => Promise<void>;
 };
 
 const AuthContext = createContext<AuthContextValue | null>(null);
@@ -113,9 +115,14 @@ export function AuthProvider({ children }: PropsWithChildren) {
   ]);
 
   const loading = !initialized || checkingAdmin;
-  const signOut = async () => {
-    const { error: signOutError } = await requireSupabase().auth.signOut();
+  const signOut = async (localOnly = false) => {
+    if (session?.user.id) await cancelMembershipExpiryReminders(session.user.id);
+    const client = requireSupabase();
+    const { error: signOutError } = localOnly
+      ? await client.auth.signOut({ scope: "local" })
+      : await client.auth.signOut();
     if (signOutError) throw signOutError;
+    await clearLocalCaches();
   };
 
   return (

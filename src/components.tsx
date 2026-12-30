@@ -82,6 +82,13 @@ export const navigationItems = [
     icon: "layers-outline",
     activeIcon: "layers",
   },
+  {
+    label: "Reports",
+    href: "/(tabs)/moderation",
+    segment: "moderation",
+    icon: "flag-outline",
+    activeIcon: "flag",
+  },
 ] as const satisfies ReadonlyArray<{
   label: string;
   href: Href;

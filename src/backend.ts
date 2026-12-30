@@ -1,6 +1,8 @@
 import { File } from "expo-file-system";
+import { randomUUID } from "expo-crypto";
 import { Platform } from "react-native";
 import { Member, MemberStatus, MembershipPlan } from "./data";
+import { getMembershipStatus, MemberVisit } from "./member-stats";
 import { requireSupabase } from "./supabase";
 
 type PlanRow = {
@@ -63,6 +65,28 @@ export type MembershipOrderSummary = {
   status: "pending" | "paid" | "failed" | "cancelled";
   autoRenew: boolean;
   autoRenewStatus: "not_enabled" | "pending" | "active" | "cancel_at_cycle_end" | "cancelled" | "halted";
+  createdAt: string;
+};
+
+export type MemberPaymentReceipt = {
+  id: string;
+  orderId: string;
+  paymentId: string;
+  amountPaise: number;
+  paidAt: string;
+  planName: string;
+  durationMonths: number;
+};
+
+export type CommunityReport = {
+  id: string;
+  postId: string | null;
+  reporterName: string;
+  authorName: string;
+  caption: string;
+  reason: "spam" | "harassment" | "inappropriate" | "other";
+  details: string;
+  status: "open" | "reviewed" | "actioned" | "dismissed";
   createdAt: string;
 };
 
@@ -163,15 +187,6 @@ function initials(name: string) {
     .join("");
 }
 
-function statusFor(expiration: string): MemberStatus {
-  const daysUntilExpiration = Math.ceil(
-    (new Date(`${expiration}T00:00:00`).getTime() - new Date(new Date().toDateString()).getTime()) / 86_400_000,
-  );
-  if (daysUntilExpiration < 0) return "Expired";
-  if (daysUntilExpiration <= 7) return "Due soon";
-  return "Active";
-}
-
 function formatDate(value: string) {
   return new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" })
     .format(new Date(`${value}T00:00:00`));
@@ -207,7 +222,8 @@ async function fetchMembers(): Promise<Member[]> {
     email: member.email,
     planId: member.plan_id,
     plan: planNames.get(member.plan_id) ?? "Unknown plan",
-    status: statusFor(member.membership_expires_at),
+    status: getMembershipStatus(member.membership_expires_at),
+    membershipExpiresAt: member.membership_expires_at,
     nextBilling: formatDate(member.membership_expires_at),
     lastVisit: formatVisit(lastVisits.get(member.id)),
     initials: initials(member.name),
@@ -357,7 +373,7 @@ export async function getMemberPortalAccount(): Promise<MemberPortalAccount | nu
     email: member.email,
     plan: plan?.name ?? "Membership",
     membershipExpiresAt: member.membership_expires_at,
-    status: statusFor(member.membership_expires_at),
+    status: getMembershipStatus(member.membership_expires_at),
     username: profile?.username ?? "",
     displayName: profile?.display_name ?? member.name,
     bio: profile?.bio ?? "",
@@ -629,6 +645,145 @@ export async function addCommunityComment(input: {
   if (error) throw error;
 }
 
+export async function blockCommunityMember(memberId: string): Promise<void> {
+  const client = requireSupabase();
+  const { data: currentMemberId, error: memberError } = await client.rpc("current_member_id");
+  if (memberError) throw memberError;
+  if (typeof currentMemberId !== "string") throw new Error("Complete member verification before blocking.");
+  const { error } = await client.from("community_blocks").insert({
+    blocker_member_id: currentMemberId,
+    blocked_member_id: memberId,
+  });
+  if (error && error.code !== "23505") throw error;
+}
+
+export async function unblockCommunityMember(memberId: string): Promise<void> {
+  const client = requireSupabase();
+  const { data: currentMemberId, error: memberError } = await client.rpc("current_member_id");
+  if (memberError) throw memberError;
+  const { error } = await client
+    .from("community_blocks")
+    .delete()
+    .eq("blocker_member_id", currentMemberId)
+    .eq("blocked_member_id", memberId);
+  if (error) throw error;
+}
+
+export async function getMyBlockedCommunityMembers(): Promise<Array<{
+  memberId: string;
+  name: string;
+}>> {
+  const client = requireSupabase();
+  const { data: blocks, error: blocksError } = await client
+    .from("community_blocks")
+    .select("blocked_member_id")
+    .order("created_at", { ascending: false });
+  if (blocksError) throw blocksError;
+  if (!blocks.length) return [];
+
+  const memberIds = blocks.map((block) => block.blocked_member_id);
+  const { data: profiles, error: profilesError } = await client
+    .from("member_profiles")
+    .select("member_id, display_name")
+    .in("member_id", memberIds);
+  if (profilesError) throw profilesError;
+  const profileNames = new Map(profiles.map((profile) => [profile.member_id, profile.display_name]));
+  return memberIds.map((memberId) => ({
+    memberId,
+    name: profileNames.get(memberId) ?? "Member",
+  }));
+}
+
+export async function reportCommunityPost(input: {
+  postId: string;
+  reason: CommunityReport["reason"];
+  details: string;
+}): Promise<void> {
+  const client = requireSupabase();
+  const { data: memberId, error: memberError } = await client.rpc("current_member_id");
+  if (memberError) throw memberError;
+  if (typeof memberId !== "string") throw new Error("Complete member verification before reporting.");
+  const { error } = await client.from("community_reports").insert({
+    reporter_member_id: memberId,
+    post_id: input.postId,
+    reason: input.reason,
+    details: input.details.trim(),
+  });
+  if (error) throw error;
+}
+
+export async function getCommunityReports(): Promise<CommunityReport[]> {
+  const client = requireSupabase();
+  const { data: reports, error: reportsError } = await client
+    .from("community_reports")
+    .select("id, post_id, reporter_member_id, reason, details, status, created_at")
+    .order("created_at", { ascending: false })
+    .limit(100);
+  if (reportsError) throw reportsError;
+  if (!reports.length) return [];
+
+  const postIds = [...new Set(reports.flatMap((report) => report.post_id ? [report.post_id] : []))];
+  const memberIds = [...new Set(reports.map((report) => report.reporter_member_id))];
+  const [postsResult, membersResult, profilesResult] = await Promise.all([
+    postIds.length
+      ? client.from("community_posts").select("id, author_member_id, caption").in("id", postIds)
+      : Promise.resolve({ data: [], error: null }),
+    client.from("members").select("id, name").in("id", memberIds),
+    client.from("member_profiles").select("member_id, display_name").in("member_id", memberIds),
+  ]);
+  if (postsResult.error) throw postsResult.error;
+  if (membersResult.error) throw membersResult.error;
+  if (profilesResult.error) throw profilesResult.error;
+
+  const postById = new Map((postsResult.data ?? []).map((post) => [post.id, post]));
+  const memberName = new Map((membersResult.data ?? []).map((member) => [member.id, member.name]));
+  const profileName = new Map(
+    (profilesResult.data ?? []).map((profile) => [profile.member_id, profile.display_name]),
+  );
+  const authorIds = [...new Set(
+    [...postById.values()].map((post) => post.author_member_id),
+  )];
+  const { data: authors, error: authorsError } = authorIds.length
+    ? await client.from("member_profiles").select("member_id, display_name").in("member_id", authorIds)
+    : { data: [], error: null };
+  if (authorsError) throw authorsError;
+  const authorNames = new Map(
+    (authors ?? []).map((profile) => [profile.member_id, profile.display_name]),
+  );
+
+  return reports.map((report) => {
+    const post = report.post_id ? postById.get(report.post_id) : undefined;
+    return {
+      id: report.id,
+      postId: report.post_id,
+      reporterName: profileName.get(report.reporter_member_id)
+        ?? memberName.get(report.reporter_member_id)
+        ?? "Member",
+      authorName: post
+        ? authorNames.get(post.author_member_id)
+          ?? memberName.get(post.author_member_id)
+          ?? "Member"
+        : "Post removed",
+      caption: post?.caption ?? "",
+      reason: report.reason,
+      details: report.details,
+      status: report.status,
+      createdAt: report.created_at,
+    };
+  });
+}
+
+export async function updateCommunityReportStatus(
+  reportId: string,
+  status: CommunityReport["status"],
+): Promise<void> {
+  const { error } = await requireSupabase()
+    .from("community_reports")
+    .update({ status })
+    .eq("id", reportId);
+  if (error) throw error;
+}
+
 export async function createMembershipCheckout(input: {
   planTermId: string;
   autoRenew: boolean;
@@ -644,6 +799,14 @@ export async function createMembershipCheckout(input: {
     throw new Error("The checkout service returned an invalid response.");
   }
   return data;
+}
+
+export async function deleteMemberAccount(): Promise<void> {
+  const { data, error } = await requireSupabase().functions.invoke("delete-member-account", {
+    body: {},
+  });
+  if (error) await throwFunctionInvocationError(error);
+  if (data?.deleted !== true) throw new Error("Account deletion could not be confirmed.");
 }
 
 export async function getMembershipOrderStatus(orderId: string): Promise<string> {
@@ -681,6 +844,84 @@ export async function cancelMembershipAutoPay(orderId: string): Promise<{ cancel
     throw new Error("Auto-pay cancellation returned an invalid response.");
   }
   return { cancelAtCycleEnd: data.cancelAtCycleEnd };
+}
+
+export async function getMemberVisitHistory(memberId: string): Promise<{
+  visits: MemberVisit[];
+  totalVisits: number;
+}> {
+  const client = requireSupabase();
+  const [visitResult, countResult] = await Promise.all([
+    client
+      .from("check_ins")
+      .select("id, checked_in_at")
+      .eq("member_id", memberId)
+      .order("checked_in_at", { ascending: false })
+      .limit(366),
+    client
+      .from("check_ins")
+      .select("id", { count: "exact", head: true })
+      .eq("member_id", memberId),
+  ]);
+  if (visitResult.error) throw visitResult.error;
+  if (countResult.error) throw countResult.error;
+  return {
+    visits: visitResult.data.map((visit) => ({
+      id: visit.id,
+      checkedInAt: visit.checked_in_at,
+    })),
+    totalVisits: countResult.count ?? 0,
+  };
+}
+
+export async function getMyPaymentReceipts(): Promise<MemberPaymentReceipt[]> {
+  const client = requireSupabase();
+  const { data: payments, error: paymentError } = await client
+    .from("membership_payments")
+    .select("id, membership_order_id, razorpay_payment_id, amount_paise, paid_at")
+    .order("paid_at", { ascending: false });
+  if (paymentError) throw paymentError;
+  if (!payments.length) return [];
+
+  const orderIds = [...new Set(payments.map((payment) => payment.membership_order_id))];
+  const { data: orders, error: ordersError } = await client
+    .from("membership_orders")
+    .select("id, plan_term_id")
+    .in("id", orderIds);
+  if (ordersError) throw ordersError;
+
+  const termIds = [...new Set(orders.map((order) => order.plan_term_id))];
+  const { data: terms, error: termsError } = await client
+    .from("plan_terms")
+    .select("id, plan_id, duration_months")
+    .in("id", termIds);
+  if (termsError) throw termsError;
+
+  const planIds = [...new Set(terms.map((term) => term.plan_id))];
+  const { data: plans, error: plansError } = await client
+    .from("plans")
+    .select("id, name")
+    .in("id", planIds);
+  if (plansError) throw plansError;
+
+  const orderById = new Map(orders.map((order) => [order.id, order]));
+  const termById = new Map(terms.map((term) => [term.id, term]));
+  const planById = new Map(plans.map((plan) => [plan.id, plan]));
+  return payments.flatMap((payment) => {
+    const order = orderById.get(payment.membership_order_id);
+    const term = order ? termById.get(order.plan_term_id) : undefined;
+    const plan = term ? planById.get(term.plan_id) : undefined;
+    if (!order || !term || !plan) return [];
+    return [{
+      id: payment.id,
+      orderId: order.id,
+      paymentId: payment.razorpay_payment_id,
+      amountPaise: payment.amount_paise,
+      paidAt: payment.paid_at,
+      planName: plan.name,
+      durationMonths: term.duration_months,
+    }];
+  });
 }
 
 async function fetchCheckInsSince(start: Date): Promise<CheckIn[]> {
@@ -791,11 +1032,21 @@ export async function deleteMember(memberId: string): Promise<void> {
   invalidateCheckInsCaches();
 }
 
-export async function createCheckIn(memberId: string): Promise<void> {
-  const { error } = await requireSupabase().from("check_ins").insert({ member_id: memberId });
+export async function createCheckIn(
+  memberId: string,
+  idempotencyKey = randomUUID(),
+  checkedInAt = new Date().toISOString(),
+): Promise<string> {
+  const { data, error } = await requireSupabase().rpc("record_check_in", {
+    p_member_id: memberId,
+    p_idempotency_key: idempotencyKey,
+    p_checked_in_at: checkedInAt,
+  });
   if (error) throw error;
   invalidateMembersCache();
   invalidateCheckInsCaches();
+  if (typeof data !== "string") throw new Error("The check-in service returned an invalid result.");
+  return data;
 }
 
 async function throwFunctionInvocationError(error: {

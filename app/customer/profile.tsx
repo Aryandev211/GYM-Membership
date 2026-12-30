@@ -1,12 +1,14 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Redirect, useRouter } from "expo-router";
+import * as Sentry from "@sentry/react-native";
 import { useEffect, useMemo, useState } from "react";
-import { Image, StyleSheet, View } from "react-native";
+import { Alert, Image, Platform, StyleSheet, View } from "react-native";
 import { Avatar, Text, TextInput } from "react-native-paper";
 import {
   getMemberPortalAccount,
   MemberPortalAccount,
+  deleteMemberAccount,
   updateMemberProfile,
   uploadMemberMedia,
 } from "../../src/backend";
@@ -27,7 +29,7 @@ export default function CustomerProfileScreen() {
     () => ({ colors: { background: colors.surfaceContainerLowest } }),
     [colors.surfaceContainerLowest],
   );
-  const { session, isAdmin, loading: authLoading } = useAuth();
+  const { session, isAdmin, loading: authLoading, signOut } = useAuth();
   const [account, setAccount] = useState<MemberPortalAccount | null>(null);
   const [displayName, setDisplayName] = useState("");
   const [username, setUsername] = useState("");
@@ -36,6 +38,8 @@ export default function CustomerProfileScreen() {
   const [avatarPreview, setAvatarPreview] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
@@ -129,6 +133,32 @@ export default function CustomerProfileScreen() {
 
   const avatar = avatarPreview ?? account?.avatarUrl;
 
+  const runDeleteAccount = async () => {
+    setDeleteError(null);
+    setDeletingAccount(true);
+    try {
+      await deleteMemberAccount();
+      await signOut(true);
+      router.replace("/customer/login");
+    } catch (deleteError) {
+      setDeleteError(deleteError instanceof Error ? deleteError.message : "Could not delete your account.");
+    } finally {
+      setDeletingAccount(false);
+    }
+  };
+
+  const confirmDeleteAccount = () => {
+    const message = "This permanently deletes your sign-in, profile, and community content. Membership payment and visit records are anonymized and retained, and any auto-pay is stopped.";
+    if (Platform.OS === "web") {
+      if (window.confirm(`${message}\n\nContinue?`)) void runDeleteAccount();
+      return;
+    }
+    Alert.alert("Delete your account?", message, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete account", style: "destructive", onPress: () => void runDeleteAccount() },
+    ]);
+  };
+
   return (
     <MemberAppShell
       eyebrow="Profile"
@@ -219,16 +249,38 @@ export default function CustomerProfileScreen() {
               <LiquidGlassButton variant="primary" loading={saving} disabled={saving} onPress={() => void save()}>
                 Save profile
               </LiquidGlassButton>
+              <LiquidGlassButton
+                variant="outline"
+                onPress={() => Sentry.captureException(new Error("Sentry setup test"))}
+              >
+                Send Sentry test (remove after testing)
+              </LiquidGlassButton>
             </>
           )}
         </AppleBentoCard>
       </MotionFadeSlide>
+      <AppleBentoCard style={styles.deleteCard}>
+        <Text variant="titleMedium" style={styles.title}>Delete account</Text>
+        <Text variant="bodySmall" style={styles.subtitle}>
+          Your sign-in, profile, and community posts are removed. Payment and attendance history is anonymized and retained.
+        </Text>
+        {deleteError ? <Text variant="bodySmall" style={styles.error}>{deleteError}</Text> : null}
+        <LiquidGlassButton
+          variant="outline"
+          loading={deletingAccount}
+          disabled={deletingAccount || saving}
+          onPress={confirmDeleteAccount}
+        >
+          Delete my account
+        </LiquidGlassButton>
+      </AppleBentoCard>
     </MemberAppShell>
   );
 }
 
 const createStyles = (palette: Palette) => StyleSheet.create({
   form: { padding: 26, gap: 16, width: "100%", alignSelf: "center" },
+  deleteCard: { padding: 22, gap: 12, borderColor: withAlpha(palette.error, 0.45), borderWidth: 1 },
   title: { color: palette.onSurface, fontFamily: fontFamilies.bold, fontWeight: "700" },
   subtitle: { color: palette.onSurfaceVariant },
   input: { backgroundColor: palette.surfaceContainerLowest },

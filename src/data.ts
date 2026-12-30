@@ -1,4 +1,6 @@
-export type MemberStatus = "Active" | "Due soon" | "Expired";
+import type { MemberStatus } from "./member-stats";
+
+export type { MemberStatus } from "./member-stats";
 
 export type Member = {
   id: string;
@@ -7,6 +9,7 @@ export type Member = {
   planId: string;
   plan: string;
   status: MemberStatus;
+  membershipExpiresAt: string;
   nextBilling: string;
   lastVisit: string;
   initials: string;

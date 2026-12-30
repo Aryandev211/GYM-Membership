@@ -8,12 +8,16 @@ import { VideoView, useVideoPlayer } from "expo-video";
 import {
   addCommunityComment,
   CommunityFeedPost,
+  blockCommunityMember,
   createCommunityPost,
   deleteCommunityPost,
   getCommunityFeed,
+  getMyBlockedCommunityMembers,
   getMemberPortalAccount,
   MemberPortalAccount,
+  reportCommunityPost,
   toggleCommunityLike,
+  unblockCommunityMember,
   uploadMemberMedia,
 } from "../../src/backend";
 import { useAuth } from "../../src/auth";
@@ -75,6 +79,7 @@ export default function MemberCommunityScreen() {
   const { session, isAdmin, memberId, loading: authLoading } = useAuth();
   const [account, setAccount] = useState<MemberPortalAccount | null>(null);
   const [posts, setPosts] = useState<CommunityFeedPost[]>([]);
+  const [blockedMembers, setBlockedMembers] = useState<Array<{ memberId: string; name: string }>>([]);
   const [selectedMedia, setSelectedMedia] = useState<SelectedMedia | null>(null);
   const [caption, setCaption] = useState("");
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
@@ -95,11 +100,17 @@ export default function MemberCommunityScreen() {
     try {
       const nextAccount = await getMemberPortalAccount();
       setAccount(nextAccount);
-      setPosts(
-        nextAccount && nextAccount.status !== "Expired"
-          ? await getCommunityFeed()
-          : [],
-      );
+      if (nextAccount && nextAccount.status !== "Expired") {
+        const [nextPosts, nextBlockedMembers] = await Promise.all([
+          getCommunityFeed(),
+          getMyBlockedCommunityMembers(),
+        ]);
+        setPosts(nextPosts);
+        setBlockedMembers(nextBlockedMembers);
+      } else {
+        setPosts([]);
+        setBlockedMembers([]);
+      }
       hasLoadedRef.current = true;
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load the community feed.");
@@ -278,6 +289,76 @@ export default function MemberCommunityScreen() {
     ]);
   };
 
+  const submitPostReport = async (
+    post: CommunityFeedPost,
+    reason: "spam" | "harassment" | "inappropriate" | "other",
+  ) => {
+    setError(null);
+    try {
+      await reportCommunityPost({ postId: post.id, reason, details: "" });
+      setNotice("Thanks. Your report was sent to gym staff.");
+    } catch (reportError) {
+      setError(
+        reportError && typeof reportError === "object" && "code" in reportError && reportError.code === "23505"
+          ? "You have already reported this post."
+          : reportError instanceof Error
+            ? reportError.message
+            : "Could not report this post.",
+      );
+    }
+  };
+
+  const requestPostReport = (post: CommunityFeedPost) => {
+    const reasons = ["spam", "harassment", "inappropriate", "other"] as const;
+    if (Platform.OS === "web") {
+      const selected = window.prompt("Choose a report reason: spam, harassment, inappropriate, or other", "other");
+      if (selected && reasons.includes(selected.trim().toLowerCase() as typeof reasons[number])) {
+        void submitPostReport(post, selected.trim().toLowerCase() as typeof reasons[number]);
+      }
+      return;
+    }
+    Alert.alert("Report this post", "Choose the reason that best describes the issue.", [
+      { text: "Spam", onPress: () => void submitPostReport(post, "spam") },
+      { text: "Harassment", onPress: () => void submitPostReport(post, "harassment") },
+      { text: "Inappropriate", onPress: () => void submitPostReport(post, "inappropriate") },
+      { text: "Other", onPress: () => void submitPostReport(post, "other") },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  };
+
+  const requestPostBlock = (post: CommunityFeedPost) => {
+    const runBlock = async () => {
+      setError(null);
+      try {
+        await blockCommunityMember(post.authorMemberId);
+        setNotice(`${post.authorName} is blocked. Their posts and comments are hidden from you.`);
+        await refresh(true);
+      } catch (blockError) {
+        setError(blockError instanceof Error ? blockError.message : "Could not block this member.");
+      }
+    };
+    if (Platform.OS === "web") {
+      if (window.confirm(`Block ${post.authorName}? Their content will be hidden from your community feed.`)) {
+        void runBlock();
+      }
+      return;
+    }
+    Alert.alert("Block member?", `${post.authorName}'s posts and comments will be hidden from your feed.`, [
+      { text: "Cancel", style: "cancel" },
+      { text: "Block", style: "destructive", onPress: () => void runBlock() },
+    ]);
+  };
+
+  const unblockMember = async (memberId: string) => {
+    setError(null);
+    try {
+      await unblockCommunityMember(memberId);
+      await refresh(true);
+    } catch (unblockError) {
+      setError(unblockError instanceof Error ? unblockError.message : "Could not unblock this member.");
+    }
+  };
+
   return (
     <MemberAppShell
       eyebrow="Workouts"
@@ -419,6 +500,24 @@ export default function MemberCommunityScreen() {
                         </LiquidGlassButton>
                       ) : null}
                     </View>
+                    {post.authorMemberId !== currentMemberId ? (
+                      <View style={styles.safetyActions}>
+                        <LiquidGlassButton
+                          size="small"
+                          variant="ghost"
+                          onPress={() => requestPostReport(post)}
+                        >
+                          Report
+                        </LiquidGlassButton>
+                        <LiquidGlassButton
+                          size="small"
+                          variant="ghost"
+                          onPress={() => requestPostBlock(post)}
+                        >
+                          Block member
+                        </LiquidGlassButton>
+                      </View>
+                    ) : null}
 
                     {post.mediaUrl ? (
                       post.mediaType === "video" ? (
@@ -493,6 +592,24 @@ export default function MemberCommunityScreen() {
               ))}
             </View>
           )}
+
+          {blockedMembers.length ? (
+            <AppleBentoCard style={styles.blockedPanel}>
+              <Text style={styles.title}>Blocked members</Text>
+              {blockedMembers.map((member) => (
+                <View key={member.memberId} style={styles.blockedRow}>
+                  <Text style={styles.subtitle}>{member.name}</Text>
+                  <LiquidGlassButton
+                    size="small"
+                    variant="tinted"
+                    onPress={() => void unblockMember(member.memberId)}
+                  >
+                    Unblock
+                  </LiquidGlassButton>
+                </View>
+              ))}
+            </AppleBentoCard>
+          ) : null}
         </>
       )}
     </MemberAppShell>
@@ -526,6 +643,9 @@ const createStyles = (palette: Palette) => StyleSheet.create({
   feed: { gap: 16 },
   post: { overflow: "hidden", padding: 18, gap: 14 },
   postHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
+  safetyActions: { flexDirection: "row", justifyContent: "flex-end", gap: 4, marginTop: -8 },
+  blockedPanel: { padding: 18, gap: 10 },
+  blockedRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 10 },
   authorAvatar: { width: 40, height: 40, borderRadius: radius.pill },
   authorCopy: { flex: 1 },
   authorName: { color: palette.onSurface, fontFamily: fontFamilies.medium, fontSize: 15, fontWeight: "600" },

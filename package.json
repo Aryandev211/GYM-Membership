@@ -7,18 +7,23 @@
     "start": "expo start",
     "android": "expo start --android",
     "build:web": "expo export --platform web",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
   },
   "dependencies": {
     "@callstack/liquid-glass": "^0.8.2",
     "@expo-google-fonts/google-sans": "^0.4.5",
     "@expo/vector-icons": "^15.0.2",
     "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-community/netinfo": "12.0.1",
+    "@sentry/react-native": "~8.28.1",
     "@supabase/supabase-js": "^2.121.0",
     "expo": "~58.1.5",
     "expo-blur": "~58.0.7",
+    "expo-brightness": "~58.0.3",
     "expo-camera": "~58.0.15",
     "expo-constants": "~58.0.16",
+    "expo-crypto": "~58.0.9",
     "expo-file-system": "~58.0.18",
     "expo-font": "~58.0.12",
     "expo-glass-effect": "~58.0.6",
@@ -26,8 +31,11 @@
     "expo-image-picker": "~58.0.10",
     "expo-linear-gradient": "~58.0.4",
     "expo-linking": "~58.0.17",
+    "expo-notifications": "~58.1.12",
+    "expo-print": "~58.0.9",
     "expo-router": "~58.1.2",
     "expo-secure-store": "~58.0.4",
+    "expo-sharing": "~58.0.25",
     "expo-status-bar": "~58.0.6",
     "expo-video": "~58.0.14",
     "expo-web-browser": "~58.1.0",
@@ -46,6 +54,7 @@
   "devDependencies": {
     "@types/react": "~19.3.0",
     "babel-preset-expo": "~58.0.31",
-    "typescript": "~6.0.3"
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
   }
 }

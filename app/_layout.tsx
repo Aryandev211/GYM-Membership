@@ -1,16 +1,20 @@
-import { Stack } from "expo-router";
+import * as Notifications from "expo-notifications";
+import { Stack, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GoogleSans_400Regular } from "@expo-google-fonts/google-sans/400Regular";
 import { GoogleSans_500Medium } from "@expo-google-fonts/google-sans/500Medium";
 import { GoogleSans_700Bold } from "@expo-google-fonts/google-sans/700Bold";
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFonts } from "expo-font";
-import { View } from "react-native";
+import { useEffect, useRef } from "react";
+import { Platform, View } from "react-native";
 import { ActivityIndicator, PaperProvider } from "react-native-paper";
+import * as Sentry from "@sentry/react-native";
+import "../src/sentry";
 import { AuthProvider } from "../src/auth";
 import { ThemeProvider, useAppTheme } from "../src/theme-context";
 
-export default function RootLayout() {
+function RootLayout() {
   return (
     <ThemeProvider>
       <AuthProvider>
@@ -20,13 +24,41 @@ export default function RootLayout() {
   );
 }
 
+export default Sentry.wrap(RootLayout);
+
 function ThemedNavigation() {
   const { colors, paperTheme } = useAppTheme();
+  const router = useRouter();
+  const handledNotificationId = useRef<string | null>(null);
   const [fontsLoaded, fontError] = useFonts({
     GoogleSans_400Regular,
     GoogleSans_500Medium,
     GoogleSans_700Bold,
   });
+
+  useEffect(() => {
+    if (Platform.OS === "web") return;
+    const handleNotificationResponse = (response: Notifications.NotificationResponse) => {
+      const requestId = response.notification.request.identifier;
+      if (handledNotificationId.current === requestId) return;
+      handledNotificationId.current = requestId;
+      if (response.notification.request.content.data?.path === "/customer") {
+        router.push("/customer");
+      }
+      void Notifications.clearLastNotificationResponseAsync().catch((clearError: unknown) => {
+        console.error("Could not clear the handled notification response:", clearError);
+      });
+    };
+    const subscription = Notifications.addNotificationResponseReceivedListener(handleNotificationResponse);
+    void Notifications.getLastNotificationResponseAsync()
+      .then((response) => {
+        if (response) handleNotificationResponse(response);
+      })
+      .catch((notificationError: unknown) => {
+        console.error("Could not read the last notification response:", notificationError);
+      });
+    return () => subscription.remove();
+  }, [router]);
 
   if (fontError) throw fontError;
   if (!fontsLoaded) {
