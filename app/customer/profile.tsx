@@ -1,7 +1,6 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Redirect, useRouter } from "expo-router";
-import * as Sentry from "@sentry/react-native";
 import { useEffect, useMemo, useState } from "react";
 import { Alert, Image, Platform, StyleSheet, View } from "react-native";
 import { Avatar, Text, TextInput } from "react-native-paper";
@@ -248,12 +247,6 @@ export default function CustomerProfileScreen() {
               {notice ? <Text variant="bodySmall" style={styles.success}>{notice}</Text> : null}
               <LiquidGlassButton variant="primary" loading={saving} disabled={saving} onPress={() => void save()}>
                 Save profile
-              </LiquidGlassButton>
-              <LiquidGlassButton
-                variant="outline"
-                onPress={() => Sentry.captureException(new Error("Sentry setup test"))}
-              >
-                Send Sentry test (remove after testing)
               </LiquidGlassButton>
             </>
           )}
