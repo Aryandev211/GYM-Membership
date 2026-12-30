@@ -1,4 +1,4 @@
-import { PropsWithChildren, useEffect, useMemo, useRef, useState } from "react";
+import { ComponentRef, PropsWithChildren, useEffect, useMemo, useRef, useState } from "react";
 import {
   AccessibilityInfo,
   Animated,
@@ -12,31 +12,33 @@ import {
 } from "react-native";
 
 /**
- * Duration tokens (ms) tuned for fluid iOS Liquid Glass responsiveness.
+ * Duration tokens (ms) aligned with Apple.com's deliberate reveal & physics cadence.
  */
 export const motionDuration = {
-  short1: 60,
-  short2: 110,
-  short3: 160,
-  short4: 220,
-  medium1: 260,
-  medium2: 320,
-  medium3: 380,
-  medium4: 440,
-  long1: 500,
-  long2: 580,
+  short1: 80,
+  short2: 140,
+  short3: 200,
+  short4: 260,
+  medium1: 320,
+  medium2: 420,
+  medium3: 520,
+  medium4: 620,
+  long1: 720,
+  long2: 840,
 } as const;
 
 /**
- * Smooth cubic-bezier curves aligned with iOS fluid motion.
+ * Smooth cubic-bezier curves aligned with Apple.com web animations.
  */
 export const motionEasing = {
-  standard: Easing.bezier(0.22, 1, 0.36, 1),
+  standard: Easing.bezier(0.16, 1, 0.3, 1),
   standardDecelerate: Easing.bezier(0, 0, 0.2, 1),
   standardAccelerate: Easing.bezier(0.4, 0, 1, 1),
   emphasizedDecelerate: Easing.bezier(0.05, 0.7, 0.1, 1),
   emphasizedAccelerate: Easing.bezier(0.3, 0, 0.8, 0.15),
   liquidSpring: Easing.bezier(0.16, 1, 0.3, 1),
+  appleReveal: Easing.bezier(0.16, 1, 0.3, 1),
+  appleHover: Easing.bezier(0.25, 1, 0.5, 1),
 } as const;
 
 const useNativeDriver = Platform.OS !== "web";
@@ -203,6 +205,109 @@ export function MotionFadeSlide({
 }
 
 /**
+ * Apple.com scroll-triggered viewport reveal (IntersectionObserver on Web, immediate entrance on Native).
+ */
+export function AppleScrollReveal({
+  children,
+  delay = 0,
+  duration = motionDuration.long1,
+  offset = 24,
+  style,
+}: PropsWithChildren<{
+  delay?: number;
+  duration?: number;
+  offset?: number;
+  style?: StyleProp<ViewStyle>;
+}>) {
+  const reducedMotion = useReducedMotion();
+  const [revealed, setRevealed] = useState(reducedMotion);
+  const hostRef = useRef<ComponentRef<typeof Animated.View> | null>(null);
+  const opacity = useRef(new Animated.Value(reducedMotion ? 1 : 0)).current;
+  const translateY = useRef(new Animated.Value(reducedMotion ? 0 : offset)).current;
+  const scale = useRef(new Animated.Value(reducedMotion ? 1 : 0.985)).current;
+
+  useEffect(() => {
+    if (reducedMotion) {
+      setRevealed(true);
+      opacity.setValue(1);
+      translateY.setValue(0);
+      scale.setValue(1);
+      return;
+    }
+
+    if (Platform.OS !== "web" || typeof window === "undefined" || !("IntersectionObserver" in window)) {
+      setRevealed(true);
+      return;
+    }
+
+    const node = hostRef.current as unknown;
+    if (!(node instanceof Element)) {
+      setRevealed(true);
+      return;
+    }
+
+    const rect = node.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 0.95) {
+      setRevealed(true);
+      return;
+    }
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setRevealed(true);
+          observer.disconnect();
+        }
+      },
+      { threshold: 0.08, rootMargin: "0px 0px -32px 0px" },
+    );
+
+    observer.observe(node);
+    const safetyTimer = window.setTimeout(() => setRevealed(true), 1200 + delay);
+
+    return () => {
+      observer.disconnect();
+      window.clearTimeout(safetyTimer);
+    };
+  }, [delay, opacity, reducedMotion, scale, translateY]);
+
+  useEffect(() => {
+    if (!revealed || reducedMotion) return;
+    const anim = Animated.parallel([
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration,
+        delay,
+        easing: motionEasing.appleReveal,
+        useNativeDriver,
+      }),
+      Animated.timing(translateY, {
+        toValue: 0,
+        duration,
+        delay,
+        easing: motionEasing.appleReveal,
+        useNativeDriver,
+      }),
+      Animated.timing(scale, {
+        toValue: 1,
+        duration,
+        delay,
+        easing: motionEasing.appleReveal,
+        useNativeDriver,
+      }),
+    ]);
+    anim.start();
+    return () => anim.stop();
+  }, [delay, duration, opacity, reducedMotion, revealed, scale, translateY]);
+
+  return (
+    <Animated.View ref={hostRef} style={[style, { opacity, transform: [{ translateY }, { scale }] }]}>
+      {children}
+    </Animated.View>
+  );
+}
+
+/**
  * Spring press interaction that preserves flex/width sizing on Pressable.
  */
 export function MotionSpringPress({
@@ -210,8 +315,8 @@ export function MotionSpringPress({
   onPress,
   disabled = false,
   style,
-  scaleTo = 0.96,
-  hoverScale = 1.015,
+  scaleTo = 0.98,
+  hoverScale = 1.008,
   accessibilityLabel,
   accessibilityRole = "button",
   accessibilityState,

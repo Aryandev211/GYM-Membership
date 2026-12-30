@@ -23,6 +23,7 @@ import {
   Text,
 } from "react-native-paper";
 import { useAuth } from "./auth";
+import { BrandLogo } from "./brand-logo";
 import { Member, MemberStatus } from "./data";
 import {
   LiquidGlassButton,
@@ -38,12 +39,12 @@ import {
   useReducedMotion,
 } from "./motion";
 import {
+  brandWaveColors,
   createCommonStyles,
   fontFamilies,
   glassElevation,
   Palette,
   radius,
-  ThemeMode,
   webBackdropBlur,
   withAlpha,
 } from "./theme";
@@ -108,32 +109,7 @@ export function useResponsiveLayout() {
 }
 
 export function BrandMark({ size = 40 }: { size?: number }) {
-  const { colors, mode } = useAppTheme();
-  const borderRadius = Math.round(size * 0.28);
-
-  return (
-    <View
-      style={{
-        width: size,
-        height: size,
-        borderRadius,
-        overflow: "hidden",
-        borderWidth: StyleSheet.hairlineWidth,
-        borderColor: withAlpha(colors.primary, 0.5),
-        borderTopColor: "rgba(255,255,255,0.55)",
-        alignItems: "center",
-        justifyContent: "center",
-        ...(glassElevation(mode, 2, false) as ViewStyle),
-      }}
-    >
-      <Image
-        source={require("../assets/pulse-club-icon.png")}
-        accessibilityLabel="Pulse Club"
-        resizeMode="cover"
-        style={StyleSheet.absoluteFill}
-      />
-    </View>
-  );
+  return <BrandLogo size={size} />;
 }
 
 export function PageHeader({
@@ -536,7 +512,7 @@ function NavigationMenu() {
 const SIDEBAR_COLLAPSED_STORAGE_KEY = "pulse-club-sidebar-collapsed";
 
 export function WorkspaceSidebar() {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
   const { session } = useAuth();
   const styles = useComponentStyles();
   const pathname = usePathname();
@@ -577,7 +553,7 @@ export function WorkspaceSidebar() {
       <View
         style={[
           styles.railGlass,
-          { backgroundColor: colors.surfaceContainerHigh, borderRightColor: colors.outlineVariant },
+          { backgroundColor: colors.surfaceContainerLow, borderRightColor: colors.outlineVariant },
         ]}
       >
         <SafeAreaView style={styles.rail} edges={["top", "bottom", "left"]}>
@@ -612,14 +588,14 @@ export function WorkspaceSidebar() {
                 >
                   <MotionActivePill
                     active={active}
-                    backgroundColor={withAlpha(colors.primary, mode === "dark" ? 0.24 : 0.14)}
-                    borderColor={withAlpha(colors.primary, mode === "dark" ? 0.42 : 0.28)}
+                    backgroundColor={withAlpha(colors.onPrimaryContainer, 0.16)}
+                    borderColor={withAlpha(colors.onPrimaryContainer, 0.38)}
                     style={styles.railIndicator}
                   >
                     <MaterialCommunityIcons
                       name={active ? item.activeIcon : item.icon}
                       size={22}
-                      color={active ? colors.primary : colors.onSurfaceVariant}
+                      color={active ? colors.onPrimaryContainer : colors.onSurfaceVariant}
                     />
                   </MotionActivePill>
                   <Text
@@ -661,7 +637,7 @@ export function WorkspaceSidebar() {
     <View
       style={[
         styles.sideNavGlass,
-        { backgroundColor: colors.surfaceContainerHigh, borderRightColor: colors.outlineVariant },
+        { backgroundColor: colors.surfaceContainerLow, borderRightColor: colors.outlineVariant },
       ]}
     >
       <SafeAreaView style={styles.sideNav} edges={["top", "bottom", "left"]}>
@@ -706,7 +682,7 @@ export function WorkspaceSidebar() {
                     <MaterialCommunityIcons
                       name={active ? item.activeIcon : item.icon}
                       size={21}
-                      color={active ? colors.primary : colors.onSurfaceVariant}
+                      color={active ? colors.onPrimaryContainer : colors.onSurfaceVariant}
                     />
                     <Text
                       variant="labelLarge"
@@ -822,7 +798,7 @@ function MobileTabItem({
         <MaterialCommunityIcons
           name={active ? item.activeIcon : item.icon}
           size={22}
-          color={active ? colors.primary : colors.onSurfaceVariant}
+          color={active ? colors.onPrimaryContainer : colors.onSurfaceVariant}
         />
       </Animated.View>
       <Text
@@ -894,7 +870,7 @@ export function Panel({
   tintColor?: string;
 }) {
   const styles = useComponentStyles();
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
 
   return (
     <View
@@ -903,12 +879,9 @@ export function Panel({
         {
           backgroundColor:
             tintColor ??
-            (tonal
-              ? colors.surfaceContainer
-              : mode === "dark"
-                ? colors.surfaceContainerHigh
-                : colors.surfaceContainerLowest),
-          borderColor: withAlpha(colors.onSurface, interactive ? 0.16 : 0.1),
+            (tonal ? colors.surfaceContainer : colors.surfaceContainerHigh),
+          borderColor: withAlpha(colors.onSurface, interactive ? 0.14 : 0.08),
+          ...(!tonal ? (glassElevation("light", 1) as ViewStyle) : {}),
         },
         style,
       ]}
@@ -935,33 +908,33 @@ export function MetricCard({
   plain?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
   const styles = useComponentStyles();
   const { isMobile } = useResponsiveLayout();
 
   const toneMap = {
     primary: {
-      bg: withAlpha(colors.primary, mode === "dark" ? 0.22 : 0.12),
+      bg: withAlpha(colors.primary, 0.22),
       fg: colors.primary,
       border: withAlpha(colors.primary, 0.25),
     },
     secondary: {
-      bg: withAlpha(colors.secondary, mode === "dark" ? 0.22 : 0.12),
+      bg: withAlpha(colors.secondary, 0.22),
       fg: colors.secondary,
       border: withAlpha(colors.secondary, 0.25),
     },
     tertiary: {
-      bg: withAlpha(colors.tertiary, mode === "dark" ? 0.22 : 0.12),
+      bg: withAlpha(colors.tertiary, 0.22),
       fg: colors.tertiary,
       border: withAlpha(colors.tertiary, 0.25),
     },
     warning: {
-      bg: withAlpha(colors.warning, mode === "dark" ? 0.22 : 0.14),
+      bg: withAlpha(colors.warning, 0.22),
       fg: colors.warning,
       border: withAlpha(colors.warning, 0.25),
     },
     success: {
-      bg: withAlpha(colors.success, mode === "dark" ? 0.22 : 0.12),
+      bg: withAlpha(colors.success, 0.22),
       fg: colors.success,
       border: withAlpha(colors.success, 0.25),
     },
@@ -1073,7 +1046,7 @@ export function Avatar({
         alignItems: "center",
         justifyContent: "center",
         borderWidth: 1.5,
-        borderColor: "rgba(255,255,255,0.4)",
+        borderColor: "rgba(255,255,255,0.85)",
       }}
     >
       <Text
@@ -1092,25 +1065,25 @@ export function Avatar({
 }
 
 export function StatusBadge({ status }: { status: MemberStatus }) {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
   const tone =
     status === "Active"
       ? {
-          fg: mode === "dark" ? colors.success : colors.onSuccessContainer,
-          bg: withAlpha(colors.success, mode === "dark" ? 0.2 : 0.13),
+          fg: colors.success,
+          bg: withAlpha(colors.success, 0.2),
           border: withAlpha(colors.success, 0.32),
           dot: colors.success,
         }
       : status === "Due soon"
         ? {
-            fg: mode === "dark" ? colors.warning : colors.onWarningContainer,
-            bg: withAlpha(colors.warning, mode === "dark" ? 0.2 : 0.14),
+            fg: colors.warning,
+            bg: withAlpha(colors.warning, 0.2),
             border: withAlpha(colors.warning, 0.32),
             dot: colors.warning,
           }
         : {
-            fg: mode === "dark" ? colors.error : colors.onErrorContainer,
-            bg: withAlpha(colors.error, mode === "dark" ? 0.2 : 0.13),
+            fg: colors.error,
+            bg: withAlpha(colors.error, 0.2),
             border: withAlpha(colors.error, 0.32),
             dot: colors.error,
           };
@@ -1237,12 +1210,12 @@ export function EmptyState({
   onAction?: () => void;
   tone?: "neutral" | "error";
 }) {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
   const styles = useComponentStyles();
   const iconBg =
     tone === "error"
-      ? withAlpha(colors.error, mode === "dark" ? 0.24 : 0.12)
-      : withAlpha(colors.primary, mode === "dark" ? 0.2 : 0.1);
+      ? withAlpha(colors.error, 0.24)
+      : withAlpha(colors.primary, 0.2);
   const iconFg = tone === "error" ? colors.error : colors.primary;
 
   return (
@@ -1290,11 +1263,11 @@ const staticStyles = StyleSheet.create({
 });
 
 function useComponentStyles() {
-  const { colors, mode } = useAppTheme();
-  return useMemo(() => createStyles(colors, mode), [colors, mode]);
+  const { colors } = useAppTheme();
+  return useMemo(() => createStyles(colors), [colors]);
 }
 
-const createStyles = (palette: Palette, mode: ThemeMode) =>
+const createStyles = (palette: Palette) =>
   StyleSheet.create({
     header: {
       gap: 6,
@@ -1345,7 +1318,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       flex: 1,
     },
     drawerBackdrop: {
-      backgroundColor: mode === "dark" ? "rgba(0, 0, 0, 0.65)" : "rgba(0, 0, 0, 0.28)",
+      backgroundColor: "rgba(20, 22, 46, 0.36)",
       ...webBackdropBlur(10),
     },
     drawerWrap: {
@@ -1404,7 +1377,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       borderRadius: radius.small,
     },
     drawerItemActive: {
-      backgroundColor: withAlpha(palette.primary, 0.1),
+      backgroundColor: withAlpha(palette.onPrimaryContainer, 0.14),
     },
     drawerItemContent: {
       flexDirection: "row",
@@ -1417,7 +1390,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       color: palette.onSurface,
     },
     drawerItemLabelActive: {
-      color: palette.primary,
+      color: palette.onPrimaryContainer,
       fontFamily: fontFamilies.medium,
       fontWeight: "600",
     },
@@ -1447,7 +1420,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       width: 36,
       height: 36,
       borderRadius: 18,
-      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.24 : 0.14),
+      backgroundColor: withAlpha(palette.primary, 0.24),
       alignItems: "center",
       justifyContent: "center",
     },
@@ -1475,7 +1448,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       height: 44,
       borderRadius: 22,
       overflow: "hidden",
-      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.26 : 0.14),
+      backgroundColor: withAlpha(palette.primary, 0.26),
       alignItems: "center",
       justifyContent: "center",
       borderWidth: StyleSheet.hairlineWidth,
@@ -1550,7 +1523,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       fontSize: 11,
     },
     railLabelActive: {
-      color: palette.primary,
+      color: palette.onPrimaryContainer,
       fontFamily: fontFamilies.medium,
       fontWeight: "600",
     },
@@ -1565,7 +1538,8 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       left: 0,
       right: 0,
       bottom: 0,
-      backgroundColor: palette.surfaceContainerLowest,
+      backgroundColor: "rgba(255, 255, 255, 0.90)",
+      ...webBackdropBlur(20, 180, 1),
     },
     bottomBar: {
       flexDirection: "row",
@@ -1584,7 +1558,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       borderRadius: radius.small,
     },
     bottomTabActive: {
-      backgroundColor: withAlpha(palette.primary, 0.1),
+      backgroundColor: withAlpha(palette.onPrimaryContainer, 0.12),
     },
     bottomLabel: {
       color: palette.onSurfaceVariant,
@@ -1592,7 +1566,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       letterSpacing: 0.1,
     },
     bottomLabelActive: {
-      color: palette.primary,
+      color: palette.onPrimaryContainer,
       fontFamily: fontFamilies.medium,
       fontWeight: "600",
     },

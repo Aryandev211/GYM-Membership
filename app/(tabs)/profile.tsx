@@ -7,13 +7,13 @@ import { useAuth } from "../../src/auth";
 import { PageHeader, Panel, useResponsiveLayout } from "../../src/components";
 import { LiquidGlassButton, LiquidGlassSurface } from "../../src/liquid-glass";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
-import { createCommonStyles, Palette, radius, ThemeMode, withAlpha } from "../../src/theme";
+import { createCommonStyles, Palette, radius, withAlpha } from "../../src/theme";
 import { requireSupabase } from "../../src/supabase";
 import { useAppTheme } from "../../src/theme-context";
 
 export default function ProfileScreen() {
-  const { colors, mode } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors, mode), [colors, mode]);
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const { isWide } = useResponsiveLayout();
   const { session } = useAuth();
@@ -185,7 +185,7 @@ export default function ProfileScreen() {
               <LiquidGlassSurface
                 effect="clear"
                 borderRadius={radius.small}
-                tintColor={withAlpha(colors.error, mode === "dark" ? 0.22 : 0.12)}
+                tintColor={withAlpha(colors.error, 0.22)}
                 style={[styles.errorBanner, { borderColor: withAlpha(colors.error, 0.35) }]}
               >
                 <MaterialCommunityIcons
@@ -219,7 +219,7 @@ export default function ProfileScreen() {
   );
 }
 
-const createStyles = (palette: Palette, mode: ThemeMode) =>
+const createStyles = (palette: Palette) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -244,7 +244,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       width: 42,
       height: 42,
       borderRadius: 12,
-      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.22 : 0.12),
+      backgroundColor: withAlpha(palette.primary, 0.22),
       alignItems: "center",
       justifyContent: "center",
     },

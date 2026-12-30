@@ -12,6 +12,7 @@ import {
   useEffect,
   useMemo,
   useRef,
+  useState,
 } from "react";
 import {
   ActivityIndicator,
@@ -32,7 +33,6 @@ import {
   fontFamilies,
   glassElevation,
   radius as radiusTokens,
-  ThemeMode,
   webBackdropBlur,
   webSmoothTransition,
   withAlpha,
@@ -114,8 +114,7 @@ export function useGlassBlurTargets() {
 }
 
 /**
- * Subtle iOS-inspired ambient backdrop with gentle luminous orbs
- * giving glass cards clean depth in both Light (#F2F2F7) and Dark (#000000) modes.
+ * Subtle iOS-inspired ambient backdrop in dark mode (#000000).
  */
 export function LiquidGlassBackdrop() {
   const { colors } = useAppTheme();
@@ -136,7 +135,7 @@ export function LiquidGlassCanvas({
   style?: StyleProp<ViewStyle>;
   overlay?: ReactNode;
 }>) {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
   const backdropTargetRef = useRef<ComponentRef<typeof View> | null>(null);
   const pageTargetRef = useRef<ComponentRef<typeof View> | null>(null);
 
@@ -209,9 +208,9 @@ export function LiquidGlassSurface({
   borderRadius = radiusTokens.card,
   blurIntensity,
 }: LiquidGlassSurfaceProps) {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
   const { backdropTargetRef, pageTargetRef } = useGlassBlurTargets();
-  const resolvedScheme: LiquidGlassColorScheme = colorScheme ?? mode;
+  const resolvedScheme: LiquidGlassColorScheme = colorScheme ?? "light";
 
   const renderedChildren = contentStyle ? (
     <View style={contentStyle}>{children}</View>
@@ -224,7 +223,7 @@ export function LiquidGlassSurface({
   }
 
   const resolvedTintColor =
-    tintColor ?? (mode === "dark" ? (effect === "clear" ? colors.glassSurfaceClear : colors.glassSurfaceRegular) : undefined);
+    tintColor ?? (effect === "clear" ? colors.glassSurfaceClear : colors.glassSurfaceRegular);
 
   // 1. Native @callstack/liquid-glass on supported iOS dev builds
   if (callstackGlass) {
@@ -270,20 +269,16 @@ export function LiquidGlassSurface({
       : colors.glassSurfaceRegular;
   const targetRef = blurScope === "page" ? pageTargetRef : backdropTargetRef;
 
-  const specularTop = mode === "dark"
-    ? isClear ? "rgba(255,255,255,0.025)" : "rgba(255,255,255,0.04)"
-    : isClear ? "rgba(255,255,255,0.32)" : "rgba(255,255,255,0.42)";
+  const specularTop = isClear ? "rgba(255,255,255,0.55)" : "rgba(255,255,255,0.72)";
   const specularBottom = "rgba(255,255,255,0)";
 
   const isWeb = Platform.OS === "web";
-  const nativeBorderColor = mode === "dark"
-    ? "rgba(255, 255, 255, 0.12)"
-    : "rgba(60, 60, 67, 0.12)";
+  const nativeBorderColor = "rgba(20, 22, 46, 0.08)";
 
   // Skip Android elevation on translucent glass views so hardware shadows don't paint a grey wash inside them.
   const surfaceElevation = Platform.OS === "android"
     ? undefined
-    : (glassElevation(mode, elevationLevel) as ViewStyle);
+    : (glassElevation("light", elevationLevel) as ViewStyle);
 
   const outerGlassStyle: ViewStyle = {
     borderRadius,
@@ -293,7 +288,7 @@ export function LiquidGlassSurface({
     borderColor: isWeb ? colors.glassBorderBottom : nativeBorderColor,
     ...(isWeb ? { borderTopColor: colors.glassBorderTop } : undefined),
     ...surfaceElevation,
-    ...(webBackdropBlur(isClear ? 16 : 24, 160, mode === "dark" ? 0.96 : 1.02) as ViewStyle),
+    ...(webBackdropBlur(isClear ? 16 : 24, 160, 1.01) as ViewStyle),
     ...(webSmoothTransition(220) as ViewStyle),
   };
 
@@ -322,7 +317,7 @@ export function LiquidGlassSurface({
         <BlurView
           pointerEvents="none"
           intensity={resolvedIntensity}
-          tint={mode === "dark" ? "systemChromeMaterialDark" : "light"}
+          tint="light"
           blurMethod={Platform.OS === "android" ? "dimezisBlurViewSdk31Plus" : undefined}
           blurTarget={Platform.OS === "android" ? targetRef ?? undefined : undefined}
           style={StyleSheet.absoluteFill}
@@ -365,9 +360,9 @@ export function LiquidGlassContainer({
   return <View style={style}>{children}</View>;
 }
 
-export type LiquidGlassButtonVariant = "primary" | "tinted" | "glass" | "danger" | "ghost";
+export type LiquidGlassButtonVariant = "primary" | "outline" | "tinted" | "glass" | "danger" | "ghost";
 
-/** Solid primary action button with subdued secondary variants. */
+/** Apple-style capsule pill button with smooth hover transitions and subdued variants. */
 export function LiquidGlassButton({
   children,
   onPress,
@@ -395,23 +390,26 @@ export function LiquidGlassButton({
   contentStyle?: StyleProp<ViewStyle>;
   accessibilityLabel?: string;
 }) {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
+  const [hovered, setHovered] = useState(false);
 
   const sizeConfig = {
-    small: { height: 36, px: 12, fontSize: 13, iconSize: 16, gap: 6 },
-    medium: { height: 44, px: 16, fontSize: 15, iconSize: 18, gap: 8 },
-    large: { height: 48, px: 20, fontSize: 16, iconSize: 19, gap: 8 },
+    small: { height: 34, px: 14, fontSize: 13, iconSize: 15, gap: 6 },
+    medium: { height: 42, px: 20, fontSize: 15, iconSize: 17, gap: 8 },
+    large: { height: 48, px: 24, fontSize: 16, iconSize: 18, gap: 8 },
   }[size];
 
   const isPrimary = variant === "primary";
+  const isOutline = variant === "outline";
   const isGhost = variant === "ghost";
 
   const fgColor = {
     primary: colors.onPrimary,
-    tinted: mode === "dark" ? "#64B5FF" : colors.primary,
+    outline: hovered ? colors.onPrimary : colors.onPrimaryContainer,
+    tinted: colors.onPrimaryContainer,
     glass: colors.onSurface,
     danger: colors.error,
-    ghost: colors.primary,
+    ghost: colors.onPrimaryContainer,
   }[variant];
 
   const buttonInner = (
@@ -436,9 +434,9 @@ export function LiquidGlassButton({
         style={{
           color: fgColor,
           fontFamily: fontFamilies.medium,
-          fontWeight: "600",
+          fontWeight: "500",
           fontSize: sizeConfig.fontSize,
-          letterSpacing: 0,
+          letterSpacing: -0.1,
         }}
       >
         {children}
@@ -451,7 +449,7 @@ export function LiquidGlassButton({
 
   const renderSurface = () => {
     if (isGhost) {
-      return <View style={{ borderRadius: radiusTokens.control }}>{buttonInner}</View>;
+      return <View style={{ borderRadius: radiusTokens.pill }}>{buttonInner}</View>;
     }
 
     if (isPrimary) {
@@ -460,9 +458,29 @@ export function LiquidGlassButton({
           style={[
             styles.primaryButtonShell,
             {
-              backgroundColor: colors.primary,
-              borderColor: withAlpha(colors.primary, 0.24),
-              ...(webSmoothTransition(200) as ViewStyle),
+              borderRadius: radiusTokens.pill,
+              backgroundColor: hovered ? "#4347E8" : colors.primary,
+              borderColor: hovered ? "#5256F5" : withAlpha(colors.primary, 0.35),
+              ...(webSmoothTransition(240) as ViewStyle),
+            },
+          ]}
+        >
+          {buttonInner}
+        </View>
+      );
+    }
+
+    if (isOutline) {
+      return (
+        <View
+          style={[
+            styles.primaryButtonShell,
+            {
+              borderRadius: radiusTokens.pill,
+              backgroundColor: hovered ? colors.primary : "transparent",
+              borderColor: hovered ? colors.primary : colors.onPrimaryContainer,
+              borderWidth: 1,
+              ...(webSmoothTransition(260) as ViewStyle),
             },
           ]}
         >
@@ -472,15 +490,15 @@ export function LiquidGlassButton({
     }
 
     const tintMap = {
-      tinted: withAlpha(colors.primary, mode === "dark" ? 0.22 : 0.12),
-      glass: colors.glassSurfaceRegular,
-      danger: withAlpha(colors.error, mode === "dark" ? 0.22 : 0.11),
+      tinted: hovered ? withAlpha(colors.onPrimaryContainer, 0.18) : withAlpha(colors.onPrimaryContainer, 0.1),
+      glass: hovered ? "rgba(238, 240, 251, 0.95)" : colors.glassSurfaceRegular,
+      danger: hovered ? withAlpha(colors.error, 0.18) : withAlpha(colors.error, 0.1),
     }[variant];
 
     const borderMap = {
-      tinted: withAlpha(colors.primary, mode === "dark" ? 0.36 : 0.22),
+      tinted: withAlpha(colors.onPrimaryContainer, hovered ? 0.42 : 0.24),
       glass: colors.glassBorderBottom,
-      danger: withAlpha(colors.error, mode === "dark" ? 0.36 : 0.22),
+      danger: withAlpha(colors.error, hovered ? 0.42 : 0.24),
     }[variant];
 
     return (
@@ -488,7 +506,7 @@ export function LiquidGlassButton({
         effect={variant === "glass" ? "regular" : "clear"}
         interactive
         tintColor={tintMap}
-        borderRadius={radiusTokens.control}
+        borderRadius={radiusTokens.pill}
         elevationLevel={1}
         style={{
           borderColor: borderMap,
@@ -503,17 +521,23 @@ export function LiquidGlassButton({
   };
 
   return (
-    <MotionSpringPress
-      onPress={onPress}
-      disabled={disabled || loading}
-      scaleTo={0.96}
-      hoverScale={1.015}
-      accessibilityLabel={accessibilityLabel ?? children}
-      accessibilityRole="button"
+    <View
       style={[fullWidth && styles.fullWidth, style]}
+      onMouseEnter={Platform.OS === "web" ? () => setHovered(true) : undefined}
+      onMouseLeave={Platform.OS === "web" ? () => setHovered(false) : undefined}
     >
-      {renderSurface()}
-    </MotionSpringPress>
+      <MotionSpringPress
+        onPress={onPress}
+        disabled={disabled || loading}
+        scaleTo={0.98}
+        hoverScale={1.006}
+        accessibilityLabel={accessibilityLabel ?? children}
+        accessibilityRole="button"
+        style={fullWidth ? styles.fullWidth : undefined}
+      >
+        {renderSurface()}
+      </MotionSpringPress>
+    </View>
   );
 }
 
@@ -539,13 +563,11 @@ export function LiquidGlassIconButton({
   color?: string;
   style?: StyleProp<ViewStyle>;
 }) {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
   const fg = color ?? (filled ? colors.onPrimary : colors.onSurface);
   const tint = filled
     ? colors.primary
-    : mode === "dark"
-      ? colors.glassSurfaceClear
-      : "rgba(255, 255, 255, 0.78)";
+    : colors.glassSurfaceClear;
 
   return (
     <MotionSpringPress
@@ -586,11 +608,9 @@ export function LiquidGlassChip({
   onPress?: () => void;
   icon?: keyof typeof MaterialCommunityIcons.glyphMap;
 }) {
-  const { colors, mode } = useAppTheme();
+  const { colors } = useAppTheme();
   const fg = selected
-    ? mode === "dark"
-      ? "#64B5FF"
-      : colors.primary
+    ? colors.onPrimaryContainer
     : colors.onSurfaceVariant;
 
   return (
@@ -608,10 +628,10 @@ export function LiquidGlassChip({
           selected && styles.chipSurfaceSelected,
           {
             backgroundColor: selected
-              ? withAlpha(colors.primary, mode === "dark" ? 0.2 : 0.1)
+              ? withAlpha(colors.onPrimaryContainer, 0.16)
               : colors.surfaceContainer,
             borderColor: selected
-              ? withAlpha(colors.primary, 0.28)
+              ? withAlpha(colors.onPrimaryContainer, 0.36)
               : withAlpha(colors.onSurface, 0.1),
           },
         ]}
@@ -646,11 +666,11 @@ const styles = StyleSheet.create({
     width: "100%",
   },
   primaryButtonShell: {
-    borderRadius: radiusTokens.control,
+    borderRadius: radiusTokens.pill,
     borderWidth: StyleSheet.hairlineWidth,
   },
   chipSurface: {
-    borderRadius: radiusTokens.control,
+    borderRadius: radiusTokens.pill,
     borderWidth: StyleSheet.hairlineWidth,
     overflow: "hidden",
   },

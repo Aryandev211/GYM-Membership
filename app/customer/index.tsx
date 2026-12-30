@@ -1,8 +1,9 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useFocusEffect, useRouter } from "expo-router";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { ComponentRef, useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { AppState, Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
+import { Animated, AppState, Linking, Platform, ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIndicator, Text } from "react-native-paper";
 import {
@@ -12,15 +13,77 @@ import {
   getCustomerPlans,
   getMembershipOrderStatus,
 } from "../../src/backend";
-import { BrandMark, Panel, useResponsiveLayout } from "../../src/components";
-import { LiquidGlassButton, LiquidGlassIconButton } from "../../src/liquid-glass";
-import { MotionSpringPress } from "../../src/motion";
+import {
+  AppleBentoCard,
+  AppleChevronLink,
+  AppleFooter,
+  AppleGlobalNav,
+  AppleSegmentedControl,
+} from "../../src/apple-ui";
+import { Panel, useResponsiveLayout } from "../../src/components";
+import { HairlineFigure, HairlineFigureKind } from "../../src/hairline";
+import { LiquidGlassButton } from "../../src/liquid-glass";
+import { AppleScrollReveal, motionDuration, MotionFadeSlide, MotionSpringPress } from "../../src/motion";
 import { isSupabaseConfigured } from "../../src/supabase";
-import { createCommonStyles, Palette, radius, withAlpha } from "../../src/theme";
+import { CurvedSheetTop, WaveRibbonBackground } from "../../src/pulse-wave";
+import { fontFamilies, glassElevation, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 import { useAuth } from "../../src/auth";
 
 const MONTH_CHOICES = [1, 3, 6, 12] as const;
+
+type ShowcaseTab = "floor" | "terms" | "community";
+
+const SHOWCASE_TABS: { value: ShowcaseTab; label: string }[] = [
+  { value: "floor", label: "Training Floor" },
+  { value: "terms", label: "Flexible Terms" },
+  { value: "community", label: "Member Feed" },
+];
+
+const SHOWCASE_CONTENT: Record<
+  ShowcaseTab,
+  {
+    eyebrow: string;
+    headline: string;
+    copy: string;
+    figure: HairlineFigureKind;
+    metrics: { label: string; value: string }[];
+  }
+> = {
+  floor: {
+    eyebrow: "Pulse Club Access",
+    headline: "Built for daily training.",
+    copy: "Full strength and conditioning access, synced membership records, and instant check-in across every tier.",
+    figure: "barbell",
+    metrics: [
+      { label: "Durations", value: "1–12 Months" },
+      { label: "Billing", value: "INR Direct" },
+      { label: "Access", value: "Instant" },
+    ],
+  },
+  terms: {
+    eyebrow: "Razorpay Checkout",
+    headline: "Commitment on your terms.",
+    copy: "Compare 1-, 3-, 6-, and 12-month plans upfront. Enable recurring auto-pay only if you want it, and turn it off anytime.",
+    figure: "billing",
+    metrics: [
+      { label: "Auto-pay", value: "Optional" },
+      { label: "Cancel", value: "Cycle End" },
+      { label: "Currency", value: "₹ INR" },
+    ],
+  },
+  community: {
+    eyebrow: "Verified Members",
+    headline: "Progress shared together.",
+    copy: "Verified active members can post workout photos and clips, react to sessions, and stay connected between visits.",
+    figure: "pulse",
+    metrics: [
+      { label: "Media", value: "Photo & Video" },
+      { label: "Access", value: "Active Only" },
+      { label: "Sync", value: "Live Portal" },
+    ],
+  },
+};
 
 function formatRupees(paise: number) {
   return new Intl.NumberFormat("en-IN", {
@@ -32,15 +95,18 @@ function formatRupees(paise: number) {
 
 export default function CustomerPlansScreen() {
   const router = useRouter();
-  const { colors, mode, toggleTheme } = useAppTheme();
+  const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const { isDesktop, isWide } = useResponsiveLayout();
   const { session } = useAuth();
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
+  const scrollY = useRef(new Animated.Value(0)).current;
+
   const [plans, setPlans] = useState<CustomerPlan[]>([]);
+  const [globalMonths, setGlobalMonths] = useState<number>(1);
   const [selectedMonths, setSelectedMonths] = useState<Record<string, number>>({});
   const [autoRenew, setAutoRenew] = useState<Record<string, boolean>>({});
+  const [showcaseTab, setShowcaseTab] = useState<ShowcaseTab>("floor");
   const [loading, setLoading] = useState(true);
   const [checkoutTermId, setCheckoutTermId] = useState<string | null>(null);
   const [pendingOrderId, setPendingOrderId] = useState<string | null>(null);
@@ -197,338 +263,741 @@ export default function CustomerPlansScreen() {
     }
   };
 
+  const applyGlobalDuration = (months: number) => {
+    setGlobalMonths(months);
+    const updated: Record<string, number> = {};
+    plans.forEach((plan) => {
+      updated[plan.id] = months;
+    });
+    setSelectedMonths(updated);
+  };
+
+  const heroParallaxY = scrollY.interpolate({
+    inputRange: [0, 420],
+    outputRange: [0, -18],
+    extrapolate: "clamp",
+  });
+
+  const activeShowcase = SHOWCASE_CONTENT[showcaseTab];
+
   return (
-    <SafeAreaView style={styles.screen} edges={["top", "bottom"]}>
+    <SafeAreaView style={styles.screen} edges={["bottom"]}>
       <ScrollView
         ref={scrollRef}
-        contentContainerStyle={[commonStyles.page, isWide && commonStyles.pageWide]}
+        scrollEventThrottle={16}
+        onScroll={Animated.event(
+          [{ nativeEvent: { contentOffset: { y: scrollY } } }],
+          { useNativeDriver: false },
+        )}
         showsVerticalScrollIndicator={false}
       >
-        <View style={styles.nav}>
-          <View style={styles.brand}>
-            <BrandMark size={38} />
-            <View>
-              <Text variant="titleMedium" style={styles.brandTitle}>Pulse Club</Text>
-              <Text variant="labelSmall" style={styles.brandCaption}>Memberships</Text>
-            </View>
+        <AppleGlobalNav />
+
+        {/* Layered Indigo-Violet Wave Hero Section */}
+        <View style={styles.heroBand}>
+          <WaveRibbonBackground />
+          <View style={[styles.container, isWide && styles.containerWide, styles.heroContainer]}>
+            <MotionFadeSlide delay={40} duration={motionDuration.long1} offset={18}>
+              <View style={styles.heroHeader}>
+                <Text style={styles.heroEyebrow}>Pulse Club</Text>
+                <Text style={[styles.heroHeadline, isDesktop && styles.heroHeadlineDesktop]}>
+                  Strength.{"\n"}On your schedule.
+                </Text>
+                <Text style={[styles.heroSubhead, isDesktop && styles.heroSubheadDesktop]}>
+                  Pick a tier, choose a 1- to 12-month term in INR, and manage every renewal from your member portal.
+                </Text>
+
+                <View style={styles.heroCtaRow}>
+                  <LiquidGlassButton
+                    variant="primary"
+                    size="large"
+                    onPress={() => scrollRef.current?.scrollTo({ y: membershipsY, animated: true })}
+                  >
+                    Explore plans
+                  </LiquidGlassButton>
+                  <LiquidGlassButton
+                    variant="glass"
+                    size="large"
+                    onPress={() => router.push(session ? "/customer/portal" : "/customer/signup")}
+                  >
+                    {session ? "My account" : "Join now"}
+                  </LiquidGlassButton>
+                </View>
+
+                {!session ? (
+                  <View style={styles.heroLinkWrap}>
+                    <AppleChevronLink
+                      label="Already a member? Sign in"
+                      size="medium"
+                      color="#FFFFFF"
+                      onPress={() => router.push("/customer/login")}
+                    />
+                  </View>
+                ) : null}
+              </View>
+            </MotionFadeSlide>
+
+            {/* Interactive Showcase Stage */}
+            <Animated.View style={{ transform: [{ translateY: heroParallaxY }] }}>
+              <MotionFadeSlide delay={160} duration={motionDuration.long2} offset={24}>
+                <View style={styles.stageCard}>
+                  <LinearGradient
+                    pointerEvents="none"
+                    colors={["rgba(82, 86, 245, 0.05)", "rgba(210, 127, 250, 0.02)"]}
+                    start={{ x: 0.2, y: 0 }}
+                    end={{ x: 0.8, y: 1 }}
+                    style={StyleSheet.absoluteFill}
+                  />
+                  <AppleSegmentedControl
+                    options={SHOWCASE_TABS}
+                    value={showcaseTab}
+                    onChange={setShowcaseTab}
+                    compact={!isWide}
+                  />
+
+                  <MotionFadeSlide
+                    key={showcaseTab}
+                    delay={0}
+                    duration={motionDuration.medium2}
+                    offset={10}
+                  >
+                    <View style={[styles.stageBody, isDesktop && styles.stageBodyDesktop]}>
+                      <View style={styles.stageCopyCol}>
+                        <Text style={styles.stageEyebrow}>{activeShowcase.eyebrow}</Text>
+                        <Text style={styles.stageHeadline}>{activeShowcase.headline}</Text>
+                        <Text style={styles.stageDescription}>{activeShowcase.copy}</Text>
+                        <View style={styles.stageMetricsRow}>
+                          {activeShowcase.metrics.map((metric) => (
+                            <View key={metric.label} style={styles.stageMetricCell}>
+                              <Text style={styles.stageMetricValue}>{metric.value}</Text>
+                              <Text style={styles.stageMetricLabel}>{metric.label}</Text>
+                            </View>
+                          ))}
+                        </View>
+                      </View>
+
+                      <View style={styles.stageFigureCol}>
+                        <HairlineFigure
+                          kind={activeShowcase.figure}
+                          plateColor={colors.surfaceContainerLow}
+                          height={isDesktop ? 230 : 180}
+                        />
+                      </View>
+                    </View>
+                  </MotionFadeSlide>
+                </View>
+              </MotionFadeSlide>
+            </Animated.View>
           </View>
-          <View style={styles.navActions}>
-            {session ? (
-              <LiquidGlassButton
-                size="small"
-                variant="tinted"
-                onPress={() => router.push("/customer/portal")}
-              >
-                My account
-              </LiquidGlassButton>
-            ) : (
-              <>
-                <LiquidGlassButton
-                  size="small"
-                  variant="tinted"
-                  onPress={() => router.push("/customer/login")}
-                >
-                  Sign in
-                </LiquidGlassButton>
-                <LiquidGlassButton
-                  size="small"
-                  variant="primary"
-                  onPress={() => router.push("/customer/signup")}
-                >
-                  Join
-                </LiquidGlassButton>
-              </>
-            )}
-            <LiquidGlassIconButton
-              icon={mode === "dark" ? "white-balance-sunny" : "weather-night"}
-              accessibilityLabel={`Switch to ${mode === "dark" ? "light" : "dark"} theme`}
-              onPress={toggleTheme}
-            />
+          <View style={styles.heroWaveLip} pointerEvents="none">
+            <CurvedSheetTop fill={colors.background} height={42} />
           </View>
         </View>
 
-        <Panel style={[styles.hero, isDesktop && styles.heroDesktop]}>
-          <View style={styles.heroCopy}>
-            <Text variant="labelLarge" style={styles.eyebrow}>TRAIN YOUR WAY</Text>
-            <Text variant={isDesktop ? "displaySmall" : "headlineLarge"} style={styles.heroTitle}>
-              Find a membership that fits your routine.
-            </Text>
-            <Text variant="bodyLarge" style={styles.heroSubtitle}>
-              Compare plans, choose a term, and manage your membership from your phone.
-            </Text>
-            <View style={styles.heroActions}>
-              <LiquidGlassButton
-                variant="primary"
-                trailingIcon="arrow-down"
-                onPress={() => scrollRef.current?.scrollTo({ y: membershipsY, animated: true })}
-              >
-                Explore memberships
-              </LiquidGlassButton>
-              <Text variant="bodySmall" style={styles.heroNote}>
-                Secure account verification before checkout
+        {/* Apple Bento Feature Grid */}
+        <View style={[styles.container, isWide && styles.containerWide, styles.bentoSection]}>
+          <AppleScrollReveal offset={24}>
+            <View style={styles.centeredSectionIntro}>
+              <Text style={[styles.sectionHeadline, isDesktop && styles.sectionHeadlineDesktop]}>
+                Get to know Pulse Club.
+              </Text>
+              <Text style={styles.sectionSubcopy}>
+                Designed around transparent pricing, verified access, and zero friction.
               </Text>
             </View>
-          </View>
-          <View style={styles.heroMark}>
-            <MaterialCommunityIcons name="dumbbell" size={64} color={colors.primary} />
-            <Text variant="titleMedium" style={styles.heroMarkLabel}>Move with purpose</Text>
-          </View>
-        </Panel>
+          </AppleScrollReveal>
 
+          <AppleScrollReveal delay={80} offset={28}>
+            <View style={[styles.bentoRow, isDesktop && styles.bentoRowDesktop]}>
+              <AppleBentoCard style={isDesktop ? styles.bentoSpanWide : undefined}>
+                <LinearGradient
+                  pointerEvents="none"
+                  colors={["rgba(82, 86, 245, 0.08)", "rgba(210, 127, 250, 0)"]}
+                  start={{ x: 0.9, y: 0.1 }}
+                  end={{ x: 0.2, y: 0.9 }}
+                  style={StyleSheet.absoluteFill}
+                />
+                <View style={[styles.bentoSplit, isDesktop && styles.bentoSplitDesktop]}>
+                  <View style={styles.bentoSplitCopy}>
+                    <Text style={styles.bentoEyebrow}>Transparent Pricing</Text>
+                    <Text style={styles.bentoTitle}>Four terms. Upfront INR.</Text>
+                    <Text style={styles.bentoBody}>
+                      Switch between 1-, 3-, 6-, and 12-month durations to compare exact totals before you sign in or pay.
+                    </Text>
+                  </View>
+                  <View style={styles.bentoSplitVisual}>
+                    <HairlineFigure kind="billing" plateColor={colors.surfaceContainerHigh} height={160} />
+                  </View>
+                </View>
+              </AppleBentoCard>
+
+              <AppleBentoCard style={isDesktop ? styles.bentoSpanNarrow : undefined}>
+                <Text style={styles.bentoEyebrow}>Razorpay Billing</Text>
+                <Text style={styles.bentoTitle}>Auto-pay when you want it.</Text>
+                <Text style={styles.bentoBody}>
+                  Opt into recurring charges only when supported, and schedule cycle-end cancellation in one tap.
+                </Text>
+              </AppleBentoCard>
+            </View>
+          </AppleScrollReveal>
+
+          <AppleScrollReveal delay={140} offset={28}>
+            <View style={[styles.bentoRow, isDesktop && styles.bentoRowDesktop]}>
+              <AppleBentoCard style={isDesktop ? styles.bentoSpanNarrow : undefined}>
+                <HairlineFigure kind="shield" plateColor={colors.surfaceContainerHigh} height={130} />
+                <Text style={styles.bentoEyebrow}>Verified Accounts</Text>
+                <Text style={styles.bentoTitle}>Trusted club access.</Text>
+                <Text style={styles.bentoBody}>
+                  Email and phone verification keeps every member profile and community thread secure.
+                </Text>
+              </AppleBentoCard>
+
+              <AppleBentoCard style={isDesktop ? styles.bentoSpanWide : undefined}>
+                <View style={[styles.bentoSplit, isDesktop && styles.bentoSplitDesktop]}>
+                  <View style={styles.bentoSplitCopy}>
+                    <Text style={styles.bentoEyebrow}>Member Space</Text>
+                    <Text style={styles.bentoTitle}>A workout feed built for active members.</Text>
+                    <Text style={styles.bentoBody}>
+                      Share training clips and progress photos, react to milestones, and connect inside the member app.
+                    </Text>
+                    <View style={styles.bentoAction}>
+                      <AppleChevronLink
+                        label={session ? "Open workouts" : "Explore member portal"}
+                        size="small"
+                        onPress={() => router.push(session ? "/customer/community" : "/customer/portal")}
+                      />
+                    </View>
+                  </View>
+                  <View style={styles.bentoSplitVisual}>
+                    <HairlineFigure kind="pulse" plateColor={colors.surfaceContainerHigh} height={160} />
+                  </View>
+                </View>
+              </AppleBentoCard>
+            </View>
+          </AppleScrollReveal>
+        </View>
+
+        {/* Apple Membership Comparison Section */}
         <View
           nativeID="memberships"
           onLayout={(event) => setMembershipsY(event.nativeEvent.layout.y)}
-          style={styles.sectionHeader}
+          style={[styles.container, isWide && styles.containerWide, styles.plansSection]}
         >
-          <View>
-            <Text variant="headlineSmall" style={styles.sectionTitle}>Choose your membership</Text>
-            <Text variant="bodyMedium" style={styles.sectionSubtitle}>
-              Select a plan term. Auto-pay is optional when supported.
-            </Text>
-          </View>
-          <LiquidGlassButton
-            size="small"
-            variant="ghost"
-            onPress={() => router.push("/login")}
-          >
-            Gym admin
-          </LiquidGlassButton>
-        </View>
+          <AppleScrollReveal offset={24}>
+            <View style={styles.centeredSectionIntro}>
+              <Text style={[styles.sectionHeadline, isDesktop && styles.sectionHeadlineDesktop]}>
+                Which plan is right for you?
+              </Text>
+              <Text style={styles.sectionSubcopy}>
+                Choose a duration to compare memberships across tiers.
+              </Text>
+              <View style={styles.globalTermWrap}>
+                <AppleSegmentedControl
+                  options={MONTH_CHOICES.map((m) => ({
+                    value: m,
+                    label: `${m} ${m === 1 ? "Month" : "Months"}`,
+                  }))}
+                  value={globalMonths}
+                  onChange={applyGlobalDuration}
+                  compact={!isWide}
+                />
+              </View>
+            </View>
+          </AppleScrollReveal>
 
-        {loading ? (
-          <Panel style={styles.statePanel}><ActivityIndicator color={colors.primary} /></Panel>
-        ) : error && !plans.length ? (
-          <Panel style={styles.statePanel}>
-            <Text variant="titleMedium" style={styles.errorTitle}>Memberships unavailable</Text>
-            <Text variant="bodyMedium" style={styles.errorText}>{error}</Text>
-            <LiquidGlassButton variant="tinted" onPress={() => void refresh()}>Try again</LiquidGlassButton>
-          </Panel>
-        ) : plans.length ? (
-          <View style={[styles.planGrid, isDesktop && styles.planGridDesktop]}>
-            {plans.map((plan) => {
-              const months = selectedMonths[plan.id] ?? 1;
-              const term = plan.terms.find((item) => item.durationMonths === months);
-              return (
-                <Panel key={plan.id} style={[styles.planCard, plan.featured && styles.featuredCard]}>
-                  <View style={styles.planTop}>
-                    <View style={[styles.planIcon, { backgroundColor: withAlpha(colors.primary, 0.1) }]}>
-                      <MaterialCommunityIcons name="dumbbell" size={22} color={colors.primary} />
-                    </View>
-                    {plan.featured ? (
-                      <View style={styles.featuredTag}>
-                        <Text variant="labelSmall" style={styles.featuredText}>Popular choice</Text>
+          {loading ? (
+            <Panel style={styles.statePanel}><ActivityIndicator color={colors.primary} /></Panel>
+          ) : error && !plans.length ? (
+            <Panel style={styles.statePanel}>
+              <Text variant="titleMedium" style={styles.errorTitle}>Memberships unavailable</Text>
+              <Text variant="bodyMedium" style={styles.errorText}>{error}</Text>
+              <LiquidGlassButton variant="tinted" onPress={() => void refresh()}>Try again</LiquidGlassButton>
+            </Panel>
+          ) : plans.length ? (
+            <View style={[styles.planGrid, isDesktop && styles.planGridDesktop]}>
+              {plans.map((plan, index) => {
+                const months = selectedMonths[plan.id] ?? globalMonths;
+                const term = plan.terms.find((item) => item.durationMonths === months);
+                return (
+                  <AppleScrollReveal
+                    key={plan.id}
+                    delay={index * 90}
+                    offset={24}
+                    style={isDesktop ? styles.planRevealDesktop : undefined}
+                  >
+                    <AppleBentoCard
+                      style={[
+                        styles.planCard,
+                        plan.featured && styles.featuredCard,
+                      ]}
+                    >
+                      <View style={styles.planTop}>
+                        <Text style={styles.planName}>{plan.name}</Text>
+                        {plan.featured ? (
+                          <View style={styles.featuredTag}>
+                            <Text style={styles.featuredText}>Popular</Text>
+                          </View>
+                        ) : null}
                       </View>
-                    ) : null}
-                  </View>
-                  <Text variant="headlineSmall" style={styles.planName}>{plan.name}</Text>
-                  <Text variant="bodyMedium" style={styles.planDescription}>{plan.description}</Text>
 
-                  <Text variant="labelMedium" style={styles.termLabel}>Membership term</Text>
-                  <View style={styles.termOptions}>
-                    {MONTH_CHOICES.map((choice) => {
-                      const choiceTerm = plan.terms.find((item) => item.durationMonths === choice);
-                      const selected = choice === months;
-                      return (
-                        <MotionSpringPress
-                          key={choice}
-                          onPress={() => {
+                      <Text style={styles.planDescription}>{plan.description}</Text>
+
+                      <View style={styles.planTermPicker}>
+                        <AppleSegmentedControl
+                          compact
+                          options={MONTH_CHOICES.map((choice) => ({
+                            value: choice,
+                            label: `${choice} mo`,
+                            disabled: !plan.terms.some((item) => item.durationMonths === choice),
+                          }))}
+                          value={months}
+                          onChange={(choice) => {
+                            const choiceTerm = plan.terms.find((item) => item.durationMonths === choice);
                             setSelectedMonths((current) => ({ ...current, [plan.id]: choice }));
                             if (!choiceTerm?.autoRenewEnabled) {
                               setAutoRenew((current) => ({ ...current, [choiceTerm?.id ?? ""]: false }));
                             }
                           }}
-                          accessibilityRole="button"
-                          accessibilityState={{ selected }}
-                          accessibilityLabel={`${choice} month membership`}
-                        >
-                          <View style={[
-                            styles.termOption,
-                            selected && { backgroundColor: colors.primary, borderColor: colors.primary },
-                            !choiceTerm && styles.termUnavailable,
-                          ]}>
-                            <Text style={[
-                              styles.termText,
-                              selected && { color: colors.onPrimary },
-                            ]}>
-                              {choice} mo
+                        />
+                      </View>
+
+                      <View style={styles.priceBlock}>
+                        {term?.pricePaise ? (
+                          <>
+                            <Text style={styles.price}>{formatRupees(term.pricePaise)}</Text>
+                            <Text style={styles.pricePeriod}>
+                              for {months} {months === 1 ? "month" : "months"}
                             </Text>
+                          </>
+                        ) : (
+                          <>
+                            <Text style={styles.pricePending}>Price being configured</Text>
+                            <Text style={styles.pricePeriod}>INR price unavailable yet</Text>
+                          </>
+                        )}
+                      </View>
+
+                      {term?.autoRenewEnabled && term.pricePaise ? (
+                        <MotionSpringPress
+                          onPress={() => setAutoRenew((current) => ({
+                            ...current,
+                            [term.id]: !current[term.id],
+                          }))}
+                          accessibilityRole="button"
+                          accessibilityState={{ selected: Boolean(autoRenew[term.id]) }}
+                        >
+                          <View style={styles.autoPayRow}>
+                            <MaterialCommunityIcons
+                              name={autoRenew[term.id] ? "checkbox-marked" : "checkbox-blank-outline"}
+                              size={20}
+                              color={colors.onPrimaryContainer}
+                            />
+                            <View style={styles.autoPayCopy}>
+                              <Text style={styles.autoPayTitle}>Enable auto-pay</Text>
+                              <Text style={styles.autoPayCaption}>
+                                Repeat charge every {months} {months === 1 ? "month" : "months"}. Cancel anytime.
+                              </Text>
+                            </View>
                           </View>
                         </MotionSpringPress>
-                      );
-                    })}
-                  </View>
+                      ) : null}
 
-                  <View style={styles.priceBlock}>
-                    {term?.pricePaise ? (
-                      <>
-                        <Text variant="headlineMedium" style={styles.price}>
-                          {formatRupees(term.pricePaise)}
-                        </Text>
-                        <Text variant="bodySmall" style={styles.pricePeriod}>
-                          for {months} {months === 1 ? "month" : "months"}
-                        </Text>
-                      </>
-                    ) : (
-                      <>
-                        <Text variant="titleMedium" style={styles.pricePending}>Price being configured</Text>
-                        <Text variant="bodySmall" style={styles.pricePeriod}>INR price not available yet</Text>
-                      </>
-                    )}
-                  </View>
+                      <View style={styles.planDivider} />
 
-                  {term?.autoRenewEnabled && term.pricePaise ? (
-                    <MotionSpringPress
-                      onPress={() => setAutoRenew((current) => ({
-                        ...current,
-                        [term.id]: !current[term.id],
-                      }))}
-                      accessibilityRole="button"
-                      accessibilityState={{ selected: Boolean(autoRenew[term.id]) }}
-                    >
-                      <View style={styles.autoPayRow}>
-                        <MaterialCommunityIcons
-                          name={autoRenew[term.id] ? "checkbox-marked" : "checkbox-blank-outline"}
-                          size={20}
-                          color={colors.primary}
-                        />
-                        <View style={styles.autoPayCopy}>
-                          <Text variant="labelLarge" style={styles.autoPayTitle}>Enable auto-pay</Text>
-                          <Text variant="bodySmall" style={styles.autoPayCaption}>
-                            Authorize repeat charges every {months} {months === 1 ? "month" : "months"}. Cancel anytime.
-                          </Text>
-                        </View>
+                      <View style={styles.featureList}>
+                        {plan.features.map((feature) => (
+                          <View key={feature} style={styles.featureRow}>
+                            <MaterialCommunityIcons name="check" size={16} color={colors.onPrimaryContainer} />
+                            <Text style={styles.featureText}>{feature}</Text>
+                          </View>
+                        ))}
                       </View>
-                    </MotionSpringPress>
-                  ) : null}
 
-                  <View style={styles.featureList}>
-                    {plan.features.map((feature) => (
-                      <View key={feature} style={styles.featureRow}>
-                        <MaterialCommunityIcons name="check" size={17} color={colors.primary} />
-                        <Text variant="bodyMedium" style={styles.featureText}>{feature}</Text>
+                      <View style={styles.planActions}>
+                        <LiquidGlassButton
+                          variant="primary"
+                          fullWidth
+                          loading={checkoutTermId === term?.id}
+                          disabled={!term?.pricePaise || checkoutTermId !== null || !isSupabaseConfigured}
+                          onPress={() => term && void buyPlan(term)}
+                        >
+                          {session ? "Continue to checkout" : "Join this plan"}
+                        </LiquidGlassButton>
                       </View>
-                    ))}
-                  </View>
+                    </AppleBentoCard>
+                  </AppleScrollReveal>
+                );
+              })}
+            </View>
+          ) : (
+            <Panel style={styles.statePanel}>
+              <Text variant="titleMedium" style={styles.errorTitle}>No memberships listed</Text>
+              <Text variant="bodyMedium" style={styles.errorText}>
+                Please check back soon or contact the gym for membership options.
+              </Text>
+            </Panel>
+          )}
 
-                  <LiquidGlassButton
-                    variant="primary"
-                    fullWidth
-                    loading={checkoutTermId === term?.id}
-                    disabled={!term?.pricePaise || checkoutTermId !== null || !isSupabaseConfigured}
-                    trailingIcon="arrow-right"
-                    onPress={() => term && void buyPlan(term)}
-                  >
-                    {session ? "Continue to checkout" : "Join this plan"}
-                  </LiquidGlassButton>
-                </Panel>
-              );
-            })}
-          </View>
-        ) : (
-          <Panel style={styles.statePanel}>
-            <Text variant="titleMedium" style={styles.errorTitle}>No memberships listed</Text>
-            <Text variant="bodyMedium" style={styles.errorText}>
-              Please check back soon or contact the gym for membership options.
-            </Text>
-          </Panel>
-        )}
-
-        {error && plans.length ? <Text variant="bodySmall" style={styles.errorText}>{error}</Text> : null}
-        {notice ? <Text variant="bodySmall" style={styles.noticeText}>{notice}</Text> : null}
-        {pendingOrderId ? (
-          <LiquidGlassButton
-            variant="tinted"
-            loading={checkingPayment}
-            disabled={checkingPayment}
-            onPress={() => void checkPaymentStatus()}
-          >
-            Check payment status
-          </LiquidGlassButton>
-        ) : null}
-
-        <View style={styles.footer}>
-          <Text variant="bodySmall" style={styles.footerText}>Already a member?</Text>
-          <LiquidGlassButton variant="ghost" onPress={() => router.push("/customer/login")}>
-            Sign in
-          </LiquidGlassButton>
-          <Text variant="bodySmall" style={styles.footerText}>New here?</Text>
-          <LiquidGlassButton variant="ghost" onPress={() => router.push("/customer/signup")}>
-            Create an account
-          </LiquidGlassButton>
+          {error && plans.length ? <Text style={styles.errorText}>{error}</Text> : null}
+          {notice ? <Text style={styles.noticeText}>{notice}</Text> : null}
+          {pendingOrderId ? (
+            <View style={styles.pendingCheckWrap}>
+              <LiquidGlassButton
+                variant="tinted"
+                loading={checkingPayment}
+                disabled={checkingPayment}
+                onPress={() => void checkPaymentStatus()}
+              >
+                Check payment status
+              </LiquidGlassButton>
+            </View>
+          ) : null}
         </View>
+
+        <AppleFooter />
       </ScrollView>
     </SafeAreaView>
   );
 }
 
 const createStyles = (palette: Palette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "transparent" },
-  nav: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: 28,
-  },
-  brand: { flexDirection: "row", alignItems: "center", gap: 10 },
-  brandTitle: { color: palette.onSurface, fontWeight: "700" },
-  brandCaption: { color: palette.onSurfaceVariant },
-  navActions: { flexDirection: "row", alignItems: "center", gap: 8 },
-  hero: { padding: 28, gap: 24, marginBottom: 32, overflow: "hidden" },
-  heroDesktop: { flexDirection: "row", alignItems: "center", padding: 44 },
-  heroCopy: { flex: 1, gap: 14 },
-  eyebrow: { color: palette.primary, fontWeight: "700", letterSpacing: 0.8 },
-  heroTitle: { color: palette.onSurface, fontWeight: "700", maxWidth: 620 },
-  heroSubtitle: { color: palette.onSurfaceVariant, maxWidth: 600, lineHeight: 26 },
-  heroActions: { gap: 10, alignItems: "flex-start", marginTop: 6 },
-  heroNote: { color: palette.onSurfaceVariant },
-  heroMark: {
-    width: 220,
-    height: 190,
-    backgroundColor: palette.surfaceContainer,
-    borderRadius: radius.large,
-    alignItems: "center",
-    justifyContent: "center",
-    gap: 12,
+  screen: { flex: 1, backgroundColor: palette.background },
+  container: {
+    width: "100%",
+    maxWidth: 1080,
     alignSelf: "center",
+    paddingHorizontal: 20,
   },
-  heroMarkLabel: { color: palette.onSurface },
-  sectionHeader: {
+  containerWide: {
+    paddingHorizontal: 32,
+  },
+  heroBand: {
+    backgroundColor: "#1B1E6B",
+    paddingTop: 56,
+    paddingBottom: 74,
+    position: "relative",
+    overflow: "hidden",
+  },
+  heroWaveLip: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 2,
+  },
+  heroContainer: {
+    gap: 44,
+    zIndex: 3,
+  },
+  heroHeader: {
+    alignItems: "center",
+    gap: 14,
+  },
+  heroEyebrow: {
+    color: "rgba(255, 255, 255, 0.9)",
+    fontFamily: fontFamilies.medium,
+    fontWeight: "600",
+    fontSize: 15,
+    letterSpacing: -0.1,
+  },
+  heroHeadline: {
+    color: "#FFFFFF",
+    fontFamily: fontFamilies.bold,
+    fontWeight: "700",
+    fontSize: 40,
+    lineHeight: 44,
+    letterSpacing: -1.1,
+    textAlign: "center",
+    maxWidth: 760,
+  },
+  heroHeadlineDesktop: {
+    fontSize: 64,
+    lineHeight: 68,
+    letterSpacing: -1.8,
+  },
+  heroSubhead: {
+    color: "rgba(255, 255, 255, 0.85)",
+    fontFamily: fontFamilies.regular,
+    fontSize: 17,
+    lineHeight: 25,
+    textAlign: "center",
+    maxWidth: 620,
+  },
+  heroSubheadDesktop: {
+    fontSize: 21,
+    lineHeight: 29,
+  },
+  heroCtaRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    justifyContent: "center",
+    alignItems: "center",
+    gap: 14,
+    marginTop: 10,
+  },
+  heroLinkWrap: {
+    marginTop: 2,
+  },
+  stageCard: {
+    backgroundColor: palette.surface,
+    borderRadius: radius.large,
+    borderWidth: 1,
+    borderColor: "rgba(20, 22, 46, 0.08)",
+    padding: 24,
+    gap: 24,
+    overflow: "hidden",
+    ...(glassElevation("light", 3) as Record<string, unknown>),
+  },
+  stageBody: {
+    gap: 24,
+  },
+  stageBodyDesktop: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    gap: 12,
-    marginBottom: 18,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
   },
-  sectionTitle: { color: palette.onSurface, fontWeight: "700" },
-  sectionSubtitle: { color: palette.onSurfaceVariant, marginTop: 4 },
-  planGrid: { gap: 16 },
-  planGridDesktop: { flexDirection: "row", alignItems: "stretch" },
-  planCard: { flex: 1, minWidth: 0, padding: 22, gap: 16 },
-  featuredCard: { borderColor: withAlpha(palette.primary, 0.45), borderWidth: 1 },
-  planTop: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
-  planIcon: { width: 44, height: 44, borderRadius: radius.medium, alignItems: "center", justifyContent: "center" },
-  featuredTag: { backgroundColor: palette.surfaceContainer, borderRadius: radius.small, paddingHorizontal: 10, paddingVertical: 6 },
-  featuredText: { color: palette.primary, fontWeight: "600" },
-  planName: { color: palette.onSurface, fontWeight: "700" },
-  planDescription: { color: palette.onSurfaceVariant, minHeight: 42 },
-  termLabel: { color: palette.onSurface, marginTop: 4 },
-  termOptions: { flexDirection: "row", gap: 8 },
-  termOption: {
-    minWidth: 58,
-    minHeight: 40,
-    paddingHorizontal: 10,
-    borderWidth: StyleSheet.hairlineWidth,
-    borderColor: palette.outlineVariant,
-    borderRadius: radius.control,
+  stageCopyCol: {
+    flex: 1.2,
+    gap: 10,
+  },
+  stageFigureCol: {
+    flex: 0.95,
     alignItems: "center",
     justifyContent: "center",
   },
-  termUnavailable: { opacity: 0.42 },
-  termText: { color: palette.onSurface, fontWeight: "600" },
-  priceBlock: { flexDirection: "row", alignItems: "baseline", gap: 8, minHeight: 40 },
-  price: { color: palette.onSurface, fontWeight: "700" },
-  pricePeriod: { color: palette.onSurfaceVariant },
-  pricePending: { color: palette.onSurfaceVariant },
+  stageEyebrow: {
+    color: palette.onPrimaryContainer,
+    fontFamily: fontFamilies.medium,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  stageHeadline: {
+    color: palette.onSurface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 26,
+    lineHeight: 32,
+    letterSpacing: -0.5,
+    fontWeight: "700",
+  },
+  stageDescription: {
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.regular,
+    fontSize: 15,
+    lineHeight: 22,
+    maxWidth: 480,
+  },
+  stageMetricsRow: {
+    flexDirection: "row",
+    flexWrap: "wrap",
+    gap: 12,
+  },
+  stageMetricCell: {
+    minWidth: 112,
+    backgroundColor: palette.surfaceContainer,
+    borderRadius: radius.medium,
+    borderWidth: StyleSheet.hairlineWidth,
+    borderColor: "rgba(20, 22, 46, 0.08)",
+    paddingHorizontal: 16,
+    paddingVertical: 14,
+    gap: 4,
+  },
+  stageMetricValue: {
+    color: palette.onSurface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 18,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  stageMetricLabel: {
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+  },
+  bentoSection: {
+    paddingTop: 28,
+    paddingBottom: 32,
+    gap: 18,
+  },
+  centeredSectionIntro: {
+    alignItems: "center",
+    gap: 10,
+    marginBottom: 14,
+  },
+  sectionHeadline: {
+    color: palette.onSurface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: -0.8,
+    fontWeight: "700",
+    textAlign: "center",
+  },
+  sectionHeadlineDesktop: {
+    fontSize: 44,
+    lineHeight: 48,
+    letterSpacing: -1.1,
+  },
+  sectionSubcopy: {
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.regular,
+    fontSize: 17,
+    lineHeight: 24,
+    textAlign: "center",
+    maxWidth: 560,
+  },
+  bentoRow: {
+    gap: 16,
+  },
+  bentoRowDesktop: {
+    flexDirection: "row",
+    alignItems: "stretch",
+  },
+  bentoSpanWide: {
+    flex: 1.35,
+    minHeight: 210,
+    justifyContent: "center",
+    gap: 10,
+  },
+  bentoSpanNarrow: {
+    flex: 1,
+    minHeight: 210,
+    justifyContent: "center",
+    gap: 10,
+  },
+  bentoEyebrow: {
+    color: palette.onPrimaryContainer,
+    fontFamily: fontFamilies.medium,
+    fontSize: 13,
+    fontWeight: "600",
+  },
+  bentoTitle: {
+    color: palette.onSurface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 24,
+    lineHeight: 29,
+    letterSpacing: -0.5,
+    fontWeight: "700",
+  },
+  bentoBody: {
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.regular,
+    fontSize: 15,
+    lineHeight: 22,
+  },
+  bentoSplit: {
+    gap: 16,
+  },
+  bentoSplitDesktop: {
+    flexDirection: "row",
+    alignItems: "center",
+  },
+  bentoSplitCopy: {
+    flex: 1.2,
+    gap: 10,
+  },
+  bentoSplitVisual: {
+    flex: 0.85,
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  bentoAction: {
+    marginTop: 4,
+    alignItems: "flex-start",
+  },
+  plansSection: {
+    paddingTop: 32,
+    paddingBottom: 56,
+    gap: 24,
+  },
+  globalTermWrap: {
+    marginTop: 10,
+    width: "100%",
+    maxWidth: 440,
+  },
+  planGrid: {
+    gap: 16,
+  },
+  planGridDesktop: {
+    flexDirection: "row",
+    alignItems: "stretch",
+    flexWrap: "wrap",
+  },
+  planRevealDesktop: {
+    flex: 1,
+    minWidth: 280,
+  },
+  planCard: {
+    flex: 1,
+    padding: 26,
+    gap: 14,
+  },
+  featuredCard: {
+    borderColor: withAlpha(palette.onPrimaryContainer, 0.55),
+    borderWidth: 1,
+  },
+  planTop: {
+    flexDirection: "row",
+    alignItems: "center",
+    justifyContent: "space-between",
+    gap: 10,
+  },
+  featuredTag: {
+    backgroundColor: withAlpha(palette.onPrimaryContainer, 0.16),
+    borderRadius: radius.pill,
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+  },
+  featuredText: {
+    color: palette.onPrimaryContainer,
+    fontFamily: fontFamilies.medium,
+    fontSize: 11,
+    fontWeight: "600",
+  },
+  planName: {
+    color: palette.onSurface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 24,
+    fontWeight: "700",
+    letterSpacing: -0.4,
+    flex: 1,
+  },
+  planDescription: {
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.regular,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  planTermPicker: {
+    marginTop: 2,
+  },
+  priceBlock: {
+    flexDirection: "row",
+    alignItems: "baseline",
+    gap: 8,
+    minHeight: 40,
+    paddingTop: 4,
+  },
+  price: {
+    color: palette.onSurface,
+    fontFamily: fontFamilies.bold,
+    fontSize: 32,
+    lineHeight: 36,
+    letterSpacing: -0.7,
+    fontWeight: "700",
+    fontVariant: ["tabular-nums"],
+  },
+  pricePeriod: {
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.regular,
+    fontSize: 13,
+  },
+  pricePending: {
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.medium,
+    fontSize: 16,
+  },
   autoPayRow: {
     flexDirection: "row",
     gap: 10,
@@ -538,25 +1007,36 @@ const createStyles = (palette: Palette) => StyleSheet.create({
     paddingTop: 12,
   },
   autoPayCopy: { flex: 1 },
-  autoPayTitle: { color: palette.onSurface },
-  autoPayCaption: { color: palette.onSurfaceVariant, marginTop: 2 },
-  featureList: { gap: 10, flex: 1, marginVertical: 4 },
-  featureRow: { flexDirection: "row", alignItems: "flex-start", gap: 9 },
-  featureText: { flex: 1, color: palette.onSurfaceVariant },
-  statePanel: { padding: 24, gap: 12, alignItems: "center" },
-  errorTitle: { color: palette.onSurface },
-  errorText: { color: palette.error, marginTop: 8 },
-  noticeText: { color: palette.primary, marginTop: 12 },
-  footer: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    flexWrap: "wrap",
-    gap: 8,
-    marginTop: 32,
-    paddingVertical: 18,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: palette.outlineVariant,
+  autoPayTitle: {
+    color: palette.onSurface,
+    fontFamily: fontFamilies.medium,
+    fontSize: 14,
   },
-  footerText: { color: palette.onSurfaceVariant },
+  autoPayCaption: {
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.regular,
+    fontSize: 12,
+    marginTop: 2,
+  },
+  planDivider: {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: palette.outlineVariant,
+  },
+  featureList: { gap: 10, flex: 1 },
+  featureRow: { flexDirection: "row", alignItems: "flex-start", gap: 9 },
+  featureText: {
+    flex: 1,
+    color: palette.onSurfaceVariant,
+    fontFamily: fontFamilies.regular,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+  planActions: {
+    marginTop: 6,
+  },
+  statePanel: { padding: 28, gap: 12, alignItems: "center" },
+  errorTitle: { color: palette.onSurface, fontFamily: fontFamilies.medium },
+  errorText: { color: palette.error, fontSize: 13 },
+  noticeText: { color: palette.onPrimaryContainer, fontSize: 13, textAlign: "center" },
+  pendingCheckWrap: { alignItems: "center" },
 });

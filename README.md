@@ -13,7 +13,7 @@ For a connected Android device, enable USB debugging and run `npm run android`.
 
 ## App features
 
-- **Visual style:** Pulse Club logo across the app and launcher icons, cross-platform Material 3 surfaces, high-contrast light and dark color schemes, safe-area-aware layouts, and profile-manager navigation with account and privacy settings.
+- **Visual style:** Pulse Club logo across the app and launcher icons, cross-platform Material 3 surfaces, high-contrast dark color scheme, safe-area-aware layouts, and profile-manager navigation with account and privacy settings.
 - **Overview:** live member metrics, weekly check-ins, recent members, and a quick check-in shortcut.
 - **Members:** searchable member directory, membership status, and member management for adding, updating, renewing, and removing members.
 - **Profile:** edit the gym admin's name, username, phone number, and email; the admin account type is read-only.
@@ -24,9 +24,9 @@ For a connected Android device, enable USB debugging and run `npm run android`.
 
 The app uses Supabase Authentication and a PostgreSQL database. Admin sign-in is required to view or change gym administration data. Customer payments use Razorpay after the provider setup below; QR scanning is not included.
 
-The selected theme is saved on device and applied consistently across the login screen and all workspace pages.
+The app uses a fixed dark theme applied consistently across the login screen and all workspace pages.
 
-The interface uses React Native Paper's Material 3 components and bundled Google Sans fonts across native and web platforms, with adaptive navigation: a persistent workspace rail on wide screens, a mobile bottom navigation bar, and a profile-manager drawer for account settings. The theme can be switched from the account menu or sign-in screen. `@material/web` is intentionally not used because its web components cannot render in the native iOS and Android apps.
+The interface uses React Native Paper's Material 3 components and bundled Google Sans fonts across native and web platforms, with adaptive navigation: a persistent workspace rail on wide screens, a mobile bottom navigation bar, and a profile-manager drawer for account settings. `@material/web` is intentionally not used because its web components cannot render in the native iOS and Android apps.
 
 ## Supabase setup
 

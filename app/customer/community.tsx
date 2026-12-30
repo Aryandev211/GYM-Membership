@@ -1,9 +1,8 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Redirect, useFocusEffect, useRouter } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { useCallback, useMemo, useRef, useState } from "react";
+import { Alert, Image, Platform, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Avatar, Text, TextInput } from "react-native-paper";
 import { VideoView, useVideoPlayer } from "expo-video";
 import {
@@ -18,11 +17,14 @@ import {
   uploadMemberMedia,
 } from "../../src/backend";
 import { useAuth } from "../../src/auth";
-import { PageHeader, Panel } from "../../src/components";
-import { LiquidGlassButton } from "../../src/liquid-glass";
-import { MotionSpringPress } from "../../src/motion";
+import { AppleBentoCard } from "../../src/apple-ui";
+import { Panel } from "../../src/components";
+import { HairlineFigure } from "../../src/hairline";
+import { LiquidGlassButton, LiquidGlassIconButton } from "../../src/liquid-glass";
+import { MemberAppShell } from "../../src/member-shell";
+import { AppleScrollReveal, motionDuration, MotionFadeSlide, MotionSpringPress } from "../../src/motion";
 import { requireSupabase } from "../../src/supabase";
-import { createCommonStyles, Palette, radius, withAlpha } from "../../src/theme";
+import { fontFamilies, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
 type SelectedMedia = {
@@ -31,6 +33,27 @@ type SelectedMedia = {
   mimeType: string;
   fileSize?: number;
 };
+
+const ALLOWED_MIME_TYPES = new Set([
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "video/mp4",
+  "video/quicktime",
+]);
+
+function resolvePickedMimeType(asset: ImagePicker.ImagePickerAsset, mediaType: "image" | "video") {
+  let raw = asset.mimeType?.split(";")[0]?.trim().toLowerCase() ?? "";
+  if (!raw && asset.uri.startsWith("data:")) {
+    const match = /^data:([^;,]+)/i.exec(asset.uri);
+    raw = match?.[1]?.trim().toLowerCase() ?? "";
+  }
+  if (raw === "image/jpg") raw = "image/jpeg";
+  if (!raw) return mediaType === "video" ? "video/mp4" : "image/jpeg";
+  return raw;
+}
 
 function FeedVideo({ uri, style }: { uri: string; style: object }) {
   const player = useVideoPlayer(uri, (videoPlayer) => {
@@ -43,7 +66,10 @@ export default function MemberCommunityScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
+  const inputTheme = useMemo(
+    () => ({ colors: { background: colors.surfaceContainerLowest } }),
+    [colors.surfaceContainerLowest],
+  );
   const { session, isAdmin, memberId, loading: authLoading } = useAuth();
   const [account, setAccount] = useState<MemberPortalAccount | null>(null);
   const [posts, setPosts] = useState<CommunityFeedPost[]>([]);
@@ -51,15 +77,19 @@ export default function MemberCommunityScreen() {
   const [caption, setCaption] = useState("");
   const [commentDrafts, setCommentDrafts] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [posting, setPosting] = useState(false);
   const [busyPostId, setBusyPostId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+  const hasLoadedRef = useRef(false);
 
-  const refresh = useCallback(async () => {
+  const refresh = useCallback(async (silent = false) => {
     if (!session) return;
     setError(null);
-    setLoading(true);
+    if (!silent && !hasLoadedRef.current) setLoading(true);
+    else if (!silent) setRefreshing(true);
+
     try {
       const nextAccount = await getMemberPortalAccount();
       setAccount(nextAccount);
@@ -68,14 +98,18 @@ export default function MemberCommunityScreen() {
           ? await getCommunityFeed()
           : [],
       );
+      hasLoadedRef.current = true;
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Could not load the community feed.");
     } finally {
       setLoading(false);
+      setRefreshing(false);
     }
   }, [session]);
 
-  useFocusEffect(useCallback(() => void refresh(), [refresh]));
+  useFocusEffect(useCallback(() => {
+    void refresh(hasLoadedRef.current);
+  }, [refresh]));
 
   if (!authLoading && isAdmin) return <Redirect href="/(tabs)" />;
   if (!authLoading && !session) return <Redirect href="/customer/login" />;
@@ -106,16 +140,8 @@ export default function MemberCommunityScreen() {
       const type = asset.type === "video" || asset.mimeType?.startsWith("video/")
         ? "video"
         : "image";
-      const mimeType = asset.mimeType ?? (type === "video" ? "video/mp4" : "image/jpeg");
-      if (![
-        "image/jpeg",
-        "image/png",
-        "image/webp",
-        "image/heic",
-        "image/heif",
-        "video/mp4",
-        "video/quicktime",
-      ].includes(mimeType)) {
+      const mimeType = resolvePickedMimeType(asset, type);
+      if (!ALLOWED_MIME_TYPES.has(mimeType)) {
         setError("Use JPEG, PNG, WebP, HEIC, MP4, or QuickTime media.");
         return;
       }
@@ -158,8 +184,8 @@ export default function MemberCommunityScreen() {
       });
       setCaption("");
       setSelectedMedia(null);
-      setNotice("Your workout has been shared with members.");
-      await refresh();
+      setNotice("Your workout has been shared.");
+      await refresh(true);
     } catch (postError) {
       const message = postError instanceof Error ? postError.message : "Could not publish the post.";
       if (uploadedPath) {
@@ -180,20 +206,30 @@ export default function MemberCommunityScreen() {
   };
 
   const toggleLike = async (post: CommunityFeedPost) => {
-    if (!currentMemberId) return;
-    setBusyPostId(post.id);
+    if (!currentMemberId || busyPostId === post.id) return;
     setError(null);
+    const nextLiked = !post.likedByMe;
+    const prevPosts = posts;
+    setPosts((current) =>
+      current.map((item) =>
+        item.id === post.id
+          ? {
+              ...item,
+              likedByMe: nextLiked,
+              likeCount: Math.max(0, item.likeCount + (nextLiked ? 1 : -1)),
+            }
+          : item,
+      ),
+    );
     try {
       await toggleCommunityLike({
         postId: post.id,
         memberId: currentMemberId,
         liked: post.likedByMe,
       });
-      await refresh();
     } catch (likeError) {
+      setPosts(prevPosts);
       setError(likeError instanceof Error ? likeError.message : "Could not update your like.");
-    } finally {
-      setBusyPostId(null);
     }
   };
 
@@ -206,7 +242,7 @@ export default function MemberCommunityScreen() {
     try {
       await addCommunityComment({ postId, authorMemberId: currentMemberId, body });
       setCommentDrafts((current) => ({ ...current, [postId]: "" }));
-      await refresh();
+      await refresh(true);
     } catch (commentError) {
       setError(commentError instanceof Error ? commentError.message : "Could not add your comment.");
     } finally {
@@ -214,46 +250,80 @@ export default function MemberCommunityScreen() {
     }
   };
 
-  const removePost = async (post: CommunityFeedPost) => {
-    setBusyPostId(post.id);
-    setError(null);
-    try {
-      await deleteCommunityPost(post.id);
-      await refresh();
-    } catch (deleteError) {
-      setError(deleteError instanceof Error ? deleteError.message : "Could not delete the post.");
-    } finally {
-      setBusyPostId(null);
+  const removePost = (post: CommunityFeedPost) => {
+    const runDelete = async () => {
+      setBusyPostId(post.id);
+      setError(null);
+      try {
+        await deleteCommunityPost(post.id);
+        setPosts((current) => current.filter((item) => item.id !== post.id));
+      } catch (deleteError) {
+        setError(deleteError instanceof Error ? deleteError.message : "Could not delete the post.");
+      } finally {
+        setBusyPostId(null);
+      }
+    };
+
+    if (Platform.OS === "web") {
+      if (window.confirm("Delete this workout post?")) void runDelete();
+      return;
     }
+
+    Alert.alert("Delete post", "Delete this workout post?", [
+      { text: "Cancel", style: "cancel" },
+      { text: "Delete", style: "destructive", onPress: () => void runDelete() },
+    ]);
   };
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
-      <ScrollView contentContainerStyle={[commonStyles.page, commonStyles.pageWide]} keyboardShouldPersistTaps="handled">
-        <PageHeader
-          eyebrow="Pulse Club members"
-          title="Workout community"
-          subtitle="Share progress with other active members."
-          action={<LiquidGlassButton variant="ghost" onPress={() => router.replace("/customer/portal")}>Back to account</LiquidGlassButton>}
+    <MemberAppShell
+      eyebrow="Workouts"
+      title="Workout community"
+      subtitle="Share training photos, videos, and milestones with active members."
+      maxWidth={820}
+      action={
+        <LiquidGlassIconButton
+          icon="refresh"
+          size={36}
+          iconSize={18}
+          accessibilityLabel="Refresh workout community"
+          onPress={() => void refresh(false)}
         />
-
-        {!activeMembership ? (
-          <Panel style={styles.lockedPanel}>
-            <MaterialCommunityIcons name="lock-outline" size={28} color={colors.primary} />
-            <Text variant="titleMedium" style={styles.title}>An active membership is required</Text>
-            <Text variant="bodyMedium" style={styles.subtitle}>Renew your membership to view and share in the community.</Text>
-            <LiquidGlassButton variant="primary" onPress={() => router.push("/customer")}>View memberships</LiquidGlassButton>
-          </Panel>
-        ) : (
-          <>
-            <Panel style={styles.composer}>
+      }
+    >
+      {loading || authLoading ? (
+        <Panel style={styles.statePanel}><ActivityIndicator color={colors.primary} /></Panel>
+      ) : error && !account ? (
+        <Panel style={styles.statePanel}>
+          <MaterialCommunityIcons name="cloud-alert-outline" size={28} color={colors.error} />
+          <Text style={styles.title}>Could not load workout community</Text>
+          <Text style={styles.error}>{error}</Text>
+          <LiquidGlassButton variant="tinted" onPress={() => void refresh(false)}>Try again</LiquidGlassButton>
+        </Panel>
+      ) : !activeMembership ? (
+        <MotionFadeSlide delay={40} duration={motionDuration.long1} offset={16}>
+          <AppleBentoCard style={styles.lockedPanel}>
+            <HairlineFigure kind="shield" plateColor={colors.surfaceContainerHigh} height={140} />
+            <Text style={styles.title}>Active membership required</Text>
+            <Text style={styles.subtitle}>
+              Start or renew a membership to post and view workouts in the member feed.
+            </Text>
+            <LiquidGlassButton variant="primary" onPress={() => router.push("/customer")}>
+              View memberships
+            </LiquidGlassButton>
+          </AppleBentoCard>
+        </MotionFadeSlide>
+      ) : (
+        <>
+          <MotionFadeSlide delay={40} duration={motionDuration.long1} offset={14}>
+            <AppleBentoCard style={styles.composer}>
               <View style={styles.composerHeader}>
                 <View style={styles.composerIcon}>
-                  <MaterialCommunityIcons name="image-plus" size={21} color={colors.primary} />
+                  <MaterialCommunityIcons name="image-plus" size={21} color={colors.onPrimaryContainer} />
                 </View>
                 <View style={styles.composerCopy}>
-                  <Text variant="titleMedium" style={styles.title}>Share a workout</Text>
-                  <Text variant="bodySmall" style={styles.subtitle}>Visible to active Pulse Club members.</Text>
+                  <Text style={styles.title}>Share a workout</Text>
+                  <Text style={styles.subtitle}>Visible to active Pulse Club members.</Text>
                 </View>
               </View>
               {selectedMedia ? (
@@ -261,9 +331,11 @@ export default function MemberCommunityScreen() {
                   {selectedMedia.type === "video" ? (
                     <FeedVideo uri={selectedMedia.uri} style={styles.previewMedia} />
                   ) : (
-                    <Image source={{ uri: selectedMedia.uri }} style={styles.previewMedia} />
+                    <Image source={{ uri: selectedMedia.uri }} style={styles.previewMedia} resizeMode="cover" />
                   )}
-                  <LiquidGlassButton variant="ghost" onPress={() => setSelectedMedia(null)}>Remove media</LiquidGlassButton>
+                  <LiquidGlassButton variant="ghost" size="small" onPress={() => setSelectedMedia(null)}>
+                    Remove media
+                  </LiquidGlassButton>
                 </View>
               ) : null}
               <TextInput
@@ -271,10 +343,12 @@ export default function MemberCommunityScreen() {
                 value={caption}
                 onChangeText={setCaption}
                 mode="outlined"
+                theme={inputTheme}
                 multiline
                 maxLength={1000}
-                placeholder="What are you working on?"
+                placeholder="What are you working on today?"
                 style={styles.captionInput}
+                outlineStyle={styles.inputOutline}
               />
               <View style={styles.composerActions}>
                 <LiquidGlassButton variant="tinted" icon="image-multiple-outline" onPress={() => void chooseMedia()}>
@@ -289,36 +363,45 @@ export default function MemberCommunityScreen() {
                   Share post
                 </LiquidGlassButton>
               </View>
-            </Panel>
+            </AppleBentoCard>
+          </MotionFadeSlide>
 
-            {notice ? <Text variant="bodySmall" style={styles.success}>{notice}</Text> : null}
-            {error ? <Text variant="bodySmall" style={styles.error}>{error}</Text> : null}
-            {loading ? (
-              <Panel style={styles.statePanel}><ActivityIndicator color={colors.primary} /></Panel>
-            ) : !posts.length ? (
-              <Panel style={styles.emptyPanel}>
-                <MaterialCommunityIcons name="camera-outline" size={30} color={colors.primary} />
-                <Text variant="titleMedium" style={styles.title}>Start the community feed</Text>
-                <Text variant="bodyMedium" style={styles.subtitle}>Share the first workout photo or video.</Text>
-              </Panel>
-            ) : (
-              <View style={styles.feed}>
-                {posts.map((post) => (
-                  <Panel key={post.id} style={styles.post}>
+          {refreshing ? (
+            <View style={styles.syncRow}>
+              <ActivityIndicator size={14} color={colors.primary} />
+              <Text style={styles.subtitle}>Refreshing feed...</Text>
+            </View>
+          ) : null}
+          {notice ? <Text style={styles.success}>{notice}</Text> : null}
+          {error ? <Text style={styles.error}>{error}</Text> : null}
+
+          {!posts.length ? (
+            <AppleBentoCard style={styles.emptyPanel}>
+              <HairlineFigure kind="barbell" plateColor={colors.surfaceContainerHigh} height={150} />
+              <Text style={styles.title}>Start the workout feed</Text>
+              <Text style={[styles.subtitle, styles.centeredText]}>
+                Share the first workout photo or video from your session.
+              </Text>
+            </AppleBentoCard>
+          ) : (
+            <View style={styles.feed}>
+              {posts.map((post, idx) => (
+                <AppleScrollReveal key={post.id} delay={Math.min(idx * 50, 200)} offset={20}>
+                  <AppleBentoCard style={styles.post}>
                     <View style={styles.postHeader}>
                       {post.authorAvatarUrl ? (
                         <Image source={{ uri: post.authorAvatarUrl }} style={styles.authorAvatar} />
                       ) : (
                         <Avatar.Text
-                          size={42}
-                          label={post.authorName.split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase()}
-                          style={{ backgroundColor: withAlpha(colors.primary, 0.12) }}
-                          color={colors.primary}
+                          size={40}
+                          label={post.authorName.split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "M"}
+                          style={{ backgroundColor: withAlpha(colors.onPrimaryContainer, 0.16) }}
+                          color={colors.onPrimaryContainer}
                         />
                       )}
                       <View style={styles.authorCopy}>
-                        <Text variant="titleSmall" style={styles.title}>{post.authorName}</Text>
-                        <Text variant="bodySmall" style={styles.subtitle}>
+                        <Text style={styles.authorName}>{post.authorName}</Text>
+                        <Text style={styles.subtitle}>
                           {post.authorUsername || new Date(post.createdAt).toLocaleDateString()}
                         </Text>
                       </View>
@@ -327,18 +410,28 @@ export default function MemberCommunityScreen() {
                           size="small"
                           variant="ghost"
                           loading={busyPostId === post.id}
-                          onPress={() => void removePost(post)}
+                          onPress={() => removePost(post)}
                         >
                           Delete
                         </LiquidGlassButton>
                       ) : null}
                     </View>
-                    {post.mediaType === "video" ? (
-                      <FeedVideo uri={post.mediaUrl} style={styles.postMedia} />
+
+                    {post.mediaUrl ? (
+                      post.mediaType === "video" ? (
+                        <FeedVideo uri={post.mediaUrl} style={styles.postMedia} />
+                      ) : (
+                        <Image source={{ uri: post.mediaUrl }} style={styles.postMedia} resizeMode="cover" />
+                      )
                     ) : (
-                      <Image source={{ uri: post.mediaUrl }} style={styles.postMedia} resizeMode="cover" />
+                      <View style={[styles.postMedia, styles.mediaFallback]}>
+                        <MaterialCommunityIcons name="image-off-outline" size={28} color={colors.onSurfaceVariant} />
+                        <Text style={styles.subtitle}>Media unavailable</Text>
+                      </View>
                     )}
-                    {post.caption ? <Text variant="bodyMedium" style={styles.caption}>{post.caption}</Text> : null}
+
+                    {post.caption ? <Text style={styles.caption}>{post.caption}</Text> : null}
+
                     <View style={styles.postActions}>
                       <MotionSpringPress
                         onPress={() => void toggleLike(post)}
@@ -349,32 +442,38 @@ export default function MemberCommunityScreen() {
                         <View style={styles.likeAction}>
                           <MaterialCommunityIcons
                             name={post.likedByMe ? "heart" : "heart-outline"}
-                            size={21}
+                            size={20}
                             color={post.likedByMe ? colors.error : colors.onSurfaceVariant}
                           />
-                          <Text variant="labelLarge" style={styles.subtitle}>{post.likeCount}</Text>
+                          <Text style={styles.actionCount}>{post.likeCount}</Text>
                         </View>
                       </MotionSpringPress>
                       <View style={styles.likeAction}>
-                        <MaterialCommunityIcons name="comment-outline" size={20} color={colors.onSurfaceVariant} />
-                        <Text variant="labelLarge" style={styles.subtitle}>{post.comments.length}</Text>
+                        <MaterialCommunityIcons name="comment-outline" size={19} color={colors.onSurfaceVariant} />
+                        <Text style={styles.actionCount}>{post.comments.length}</Text>
                       </View>
                     </View>
+
                     {post.comments.map((comment) => (
                       <View key={comment.id} style={styles.comment}>
-                        <Text variant="labelMedium" style={styles.commentAuthor}>{comment.authorName}</Text>
-                        <Text variant="bodySmall" style={styles.commentText}>{comment.body}</Text>
+                        <Text style={styles.commentAuthor}>{comment.authorName}</Text>
+                        <Text style={styles.commentText}>{comment.body}</Text>
                       </View>
                     ))}
+
                     <View style={styles.commentInputRow}>
                       <TextInput
                         value={commentDrafts[post.id] ?? ""}
                         onChangeText={(value) => setCommentDrafts((current) => ({ ...current, [post.id]: value }))}
+                        onSubmitEditing={() => void submitComment(post.id)}
+                        returnKeyType="send"
                         placeholder="Write a comment"
                         mode="outlined"
+                        theme={inputTheme}
                         dense
                         maxLength={2000}
                         style={styles.commentInput}
+                        outlineStyle={styles.inputOutline}
                       />
                       <LiquidGlassButton
                         size="small"
@@ -386,46 +485,58 @@ export default function MemberCommunityScreen() {
                         Send
                       </LiquidGlassButton>
                     </View>
-                  </Panel>
-                ))}
-              </View>
-            )}
-          </>
-        )}
-      </ScrollView>
-    </SafeAreaView>
+                  </AppleBentoCard>
+                </AppleScrollReveal>
+              ))}
+            </View>
+          )}
+        </>
+      )}
+    </MemberAppShell>
   );
 }
 
 const createStyles = (palette: Palette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "transparent" },
-  composer: { padding: 20, gap: 14, marginBottom: 20 },
+  composer: { padding: 20, gap: 14 },
   composerHeader: { flexDirection: "row", alignItems: "center", gap: 12 },
-  composerIcon: { width: 42, height: 42, borderRadius: radius.medium, backgroundColor: withAlpha(palette.primary, 0.1), alignItems: "center", justifyContent: "center" },
+  composerIcon: {
+    width: 40,
+    height: 40,
+    borderRadius: radius.small,
+    backgroundColor: withAlpha(palette.onPrimaryContainer, 0.16),
+    alignItems: "center",
+    justifyContent: "center",
+  },
   composerCopy: { flex: 1 },
-  title: { color: palette.onSurface, fontWeight: "700" },
-  subtitle: { color: palette.onSurfaceVariant },
+  title: { color: palette.onSurface, fontFamily: fontFamilies.bold, fontSize: 18, fontWeight: "700" },
+  subtitle: { color: palette.onSurfaceVariant, fontFamily: fontFamilies.regular, fontSize: 13 },
+  centeredText: { textAlign: "center", maxWidth: 340 },
   preview: { gap: 10 },
-  previewMedia: { width: "100%", height: 260, borderRadius: radius.medium },
+  previewMedia: { width: "100%", height: 260, borderRadius: radius.medium, backgroundColor: palette.surfaceContainer },
   captionInput: { backgroundColor: palette.surfaceContainerLowest, minHeight: 56 },
+  inputOutline: { borderRadius: radius.control },
   composerActions: { flexDirection: "row", flexWrap: "wrap", justifyContent: "space-between", gap: 10 },
-  lockedPanel: { alignItems: "flex-start", gap: 14, padding: 24 },
-  statePanel: { padding: 24, alignItems: "center" },
-  emptyPanel: { padding: 32, alignItems: "center", gap: 12 },
-  feed: { gap: 18 },
+  lockedPanel: { alignItems: "center", gap: 14, padding: 28 },
+  statePanel: { padding: 28, alignItems: "center", gap: 12 },
+  emptyPanel: { padding: 28, alignItems: "center", gap: 12 },
+  syncRow: { flexDirection: "row", alignItems: "center", gap: 8 },
+  feed: { gap: 16 },
   post: { overflow: "hidden", padding: 18, gap: 14 },
   postHeader: { flexDirection: "row", alignItems: "center", gap: 10 },
-  authorAvatar: { width: 42, height: 42, borderRadius: radius.pill },
+  authorAvatar: { width: 40, height: 40, borderRadius: radius.pill },
   authorCopy: { flex: 1 },
+  authorName: { color: palette.onSurface, fontFamily: fontFamilies.medium, fontSize: 15, fontWeight: "600" },
   postMedia: { width: "100%", height: 340, borderRadius: radius.medium, backgroundColor: palette.surfaceContainer },
-  caption: { color: palette.onSurface, lineHeight: 22 },
+  mediaFallback: { alignItems: "center", justifyContent: "center", gap: 8 },
+  caption: { color: palette.onSurface, fontFamily: fontFamilies.regular, fontSize: 15, lineHeight: 22 },
   postActions: { flexDirection: "row", alignItems: "center", gap: 20 },
   likeAction: { flexDirection: "row", alignItems: "center", gap: 6, paddingVertical: 4 },
+  actionCount: { color: palette.onSurfaceVariant, fontFamily: fontFamilies.medium, fontSize: 13, fontVariant: ["tabular-nums"] },
   comment: { flexDirection: "row", flexWrap: "wrap", gap: 6, paddingHorizontal: 2 },
-  commentAuthor: { color: palette.onSurface },
-  commentText: { color: palette.onSurfaceVariant, flexShrink: 1 },
+  commentAuthor: { color: palette.onSurface, fontFamily: fontFamilies.medium, fontSize: 13, fontWeight: "600" },
+  commentText: { color: palette.onSurfaceVariant, fontFamily: fontFamilies.regular, fontSize: 13, flexShrink: 1 },
   commentInputRow: { flexDirection: "row", alignItems: "center", gap: 8 },
   commentInput: { flex: 1, backgroundColor: palette.surfaceContainerLowest },
-  success: { color: palette.success, marginBottom: 12 },
-  error: { color: palette.error, marginBottom: 12 },
+  success: { color: palette.success, fontSize: 13 },
+  error: { color: palette.error, fontSize: 13 },
 });

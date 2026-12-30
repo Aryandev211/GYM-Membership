@@ -342,8 +342,11 @@ export async function getMemberPortalAccount(): Promise<MemberPortalAccount | nu
     const { data, error } = await client.storage
       .from("member-media")
       .createSignedUrl(profile.avatar_path, 3600);
-    if (error) throw error;
-    avatarUrl = data.signedUrl;
+    if (error) {
+      console.warn("Could not sign member avatar URL:", error.message);
+    } else {
+      avatarUrl = data.signedUrl;
+    }
   }
 
   return {
@@ -405,7 +408,7 @@ export async function getCommunityFeed(): Promise<CommunityFeedPost[]> {
   ]);
   if (postsError) throw postsError;
   if (memberIdError) throw memberIdError;
-  if (!posts.length) return [];
+  if (!posts?.length) return [];
 
   const postIds = posts.map((post) => post.id);
   const authorIds = [...new Set(posts.map((post) => post.author_member_id))];
@@ -426,7 +429,7 @@ export async function getCommunityFeed(): Promise<CommunityFeedPost[]> {
   const participantIds = [
     ...new Set([
       ...authorIds,
-      ...comments.map((comment) => comment.author_member_id),
+      ...(comments ?? []).map((comment) => comment.author_member_id),
     ]),
   ];
   const { data: profiles, error: profilesError } = await client
@@ -434,7 +437,8 @@ export async function getCommunityFeed(): Promise<CommunityFeedPost[]> {
     .select("member_id, username, display_name, avatar_path")
     .in("member_id", participantIds);
   if (profilesError) throw profilesError;
-  const profileByMember = new Map(profiles.map((profile) => [profile.member_id, profile]));
+  const safeProfiles = profiles ?? [];
+  const profileByMember = new Map(safeProfiles.map((profile) => [profile.member_id, profile]));
 
   const [mediaResults, avatarResults] = await Promise.all([
     Promise.all(
@@ -443,25 +447,34 @@ export async function getCommunityFeed(): Promise<CommunityFeedPost[]> {
       ),
     ),
     Promise.all(
-      profiles.map((profile) =>
+      safeProfiles.map((profile) =>
         profile.avatar_path
           ? client.storage.from("member-media").createSignedUrl(profile.avatar_path, 3600)
           : Promise.resolve({ data: null, error: null }),
       ),
     ),
   ]);
-  for (const result of [...mediaResults, ...avatarResults]) {
-    if (result.error) throw result.error;
-  }
   const mediaUrls = new Map(
-    posts.map((post, index) => [post.id, mediaResults[index].data?.signedUrl ?? ""]),
+    posts.map((post, index) => {
+      const res = mediaResults[index];
+      if (res?.error) {
+        console.warn("Could not sign community post media URL:", res.error.message);
+      }
+      return [post.id, res?.error ? "" : (res?.data?.signedUrl ?? "")];
+    }),
   );
   const avatarUrls = new Map(
-    profiles.map((profile, index) => [
-      profile.member_id,
-      avatarResults[index].data?.signedUrl ?? null,
-    ]),
+    safeProfiles.map((profile, index) => {
+      const res = avatarResults[index];
+      if (res?.error) {
+        console.warn("Could not sign profile avatar URL:", res.error.message);
+      }
+      return [profile.member_id, res?.error ? null : (res?.data?.signedUrl ?? null)];
+    }),
   );
+
+  const safeLikes = likes ?? [];
+  const safeComments = comments ?? [];
 
   return posts.map((post) => {
     const profile = profileByMember.get(post.author_member_id);
@@ -475,11 +488,11 @@ export async function getCommunityFeed(): Promise<CommunityFeedPost[]> {
       mediaType: post.media_type,
       caption: post.caption,
       createdAt: post.created_at,
-      likeCount: likes.filter((like) => like.post_id === post.id).length,
-      likedByMe: likes.some(
+      likeCount: safeLikes.filter((like) => like.post_id === post.id).length,
+      likedByMe: safeLikes.some(
         (like) => like.post_id === post.id && like.member_id === currentMemberId,
       ),
-      comments: comments
+      comments: safeComments
         .filter((comment) => comment.post_id === post.id)
         .map((comment) => ({
           id: comment.id,
@@ -500,11 +513,26 @@ export async function uploadMemberMedia(input: {
   const response = await fetch(input.uri);
   if (!response.ok) throw new Error("Could not read the selected media file.");
   const file = await response.blob();
-  const extension = input.contentType.split("/")[1]?.replace("quicktime", "mov") || "bin";
+  if (!file.size) throw new Error("The selected media file is empty.");
+  const normalizedMime = input.contentType
+    .split(";")[0]
+    .trim()
+    .toLowerCase()
+    .replace("image/jpg", "image/jpeg");
+  const extensionMap: Record<string, string> = {
+    "image/jpeg": "jpg",
+    "image/png": "png",
+    "image/webp": "webp",
+    "image/heic": "heic",
+    "image/heif": "heif",
+    "video/mp4": "mp4",
+    "video/quicktime": "mov",
+  };
+  const extension = extensionMap[normalizedMime] ?? (normalizedMime.split("/")[1] || "bin");
   const path = `${input.userId}/${input.folder}/${Date.now()}-${Math.random().toString(36).slice(2)}.${extension}`;
   const { error } = await requireSupabase()
     .storage.from("member-media")
-    .upload(path, file, { contentType: input.contentType, upsert: false });
+    .upload(path, file, { contentType: normalizedMime, upsert: false });
   if (error) throw error;
   return path;
 }

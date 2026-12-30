@@ -5,7 +5,7 @@
     "scheme": "pulseclub",
     "version": "1.0.0",
     "orientation": "portrait",
-    "userInterfaceStyle": "automatic",
+    "userInterfaceStyle": "light",
     "icon": "./assets/pulse-club-icon.png",
     "android": {
       "package": "com.pulseclub.app",

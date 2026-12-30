@@ -44,7 +44,6 @@ import {
   glassElevation,
   Palette,
   radius,
-  ThemeMode,
   webBackdropBlur,
   withAlpha,
 } from "../../src/theme";
@@ -55,8 +54,8 @@ type Filter = (typeof filters)[number];
 const MEMBER_PAGE_SIZE = 15;
 
 export default function MembersScreen() {
-  const { colors, mode } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors, mode), [colors, mode]);
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const { isMobile, isWide, width } = useResponsiveLayout();
   const showTable = width >= 840;
@@ -700,7 +699,7 @@ export default function MembersScreen() {
               <LiquidGlassSurface
                 effect="clear"
                 borderRadius={radius.small}
-                tintColor={withAlpha(colors.error, mode === "dark" ? 0.22 : 0.12)}
+                tintColor={withAlpha(colors.error, 0.22)}
                 style={[styles.formErrorBox, { borderColor: withAlpha(colors.error, 0.35) }]}
               >
                 <MaterialCommunityIcons
@@ -750,7 +749,7 @@ export default function MembersScreen() {
   );
 }
 
-const createStyles = (palette: Palette, mode: ThemeMode) =>
+const createStyles = (palette: Palette) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -788,7 +787,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       padding: 0,
     },
     tableHeader: {
-      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.05 : 0.03),
+      backgroundColor: withAlpha(palette.onSurface, 0.05),
       borderBottomColor: palette.outlineVariant,
     },
     tableRow: {
@@ -880,7 +879,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       borderWidth: Platform.OS === "web" ? StyleSheet.hairlineWidth : 1,
       ...(Platform.OS === "web" ? { borderTopColor: palette.glassBorderTop } : undefined),
       borderColor: palette.outlineVariant,
-      ...glassElevation(mode, 3),
+      ...glassElevation("light", 3),
       ...webBackdropBlur(26),
     },
     dialogTitle: {

@@ -23,15 +23,16 @@ import {
 } from "../../src/components";
 import { Member } from "../../src/data";
 import { LiquidGlassButton, LiquidGlassSurface } from "../../src/liquid-glass";
+import { HairlineFigure } from "../../src/hairline";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
-import { createCommonStyles, Palette, radius, ThemeMode, withAlpha } from "../../src/theme";
+import { createCommonStyles, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
 const MEMBER_PAGE_SIZE = 15;
 
 export default function CheckInScreen() {
-  const { colors, mode } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors, mode), [colors, mode]);
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const { isDesktop, isWide } = useResponsiveLayout();
 
@@ -188,7 +189,7 @@ export default function CheckInScreen() {
           <LiquidGlassSurface
             effect="clear"
             borderRadius={radius.control}
-            tintColor={withAlpha(colors.error, mode === "dark" ? 0.22 : 0.12)}
+            tintColor={withAlpha(colors.error, 0.22)}
             style={[styles.errorBanner, { borderColor: withAlpha(colors.error, 0.35) }]}
           >
             <MaterialCommunityIcons
@@ -334,12 +335,8 @@ export default function CheckInScreen() {
               </View>
 
               <Panel tonal style={styles.qrNotice}>
-                <View style={styles.qrIcon}>
-                  <MaterialCommunityIcons
-                    name="qrcode-scan"
-                    size={22}
-                    color={colors.secondary}
-                  />
+                <View style={styles.qrFigureWrap}>
+                  <HairlineFigure kind="checkin" plateColor={colors.surfaceContainer} height={110} />
                 </View>
                 <View style={styles.qrCopy}>
                   <Text variant="titleSmall" style={styles.qrTitle}>
@@ -367,7 +364,7 @@ export default function CheckInScreen() {
   );
 }
 
-const createStyles = (palette: Palette, mode: ThemeMode) =>
+const createStyles = (palette: Palette) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -392,7 +389,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       width: 48,
       height: 48,
       borderRadius: 14,
-      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.22 : 0.12),
+      backgroundColor: withAlpha(palette.primary, 0.22),
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: withAlpha(palette.primary, 0.28),
       alignItems: "center",
@@ -444,7 +441,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     progressBar: {
       height: 8,
       borderRadius: 4,
-      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.12 : 0.08),
+      backgroundColor: withAlpha(palette.onSurface, 0.12),
     },
     errorBanner: {
       flexDirection: "row",
@@ -528,15 +525,12 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     qrNotice: {
       flexDirection: "row",
-      alignItems: "flex-start",
+      alignItems: "center",
       gap: 12,
       padding: 16,
     },
-    qrIcon: {
-      width: 40,
-      height: 40,
-      borderRadius: 12,
-      backgroundColor: withAlpha(palette.secondary, mode === "dark" ? 0.22 : 0.12),
+    qrFigureWrap: {
+      width: 96,
       alignItems: "center",
       justifyContent: "center",
     },

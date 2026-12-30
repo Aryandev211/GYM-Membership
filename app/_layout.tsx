@@ -21,7 +21,7 @@ export default function RootLayout() {
 }
 
 function ThemedNavigation() {
-  const { colors, mode, paperTheme } = useAppTheme();
+  const { colors, paperTheme } = useAppTheme();
   const [fontsLoaded, fontError] = useFonts({
     GoogleSans_400Regular,
     GoogleSans_500Medium,
@@ -53,7 +53,7 @@ function ThemedNavigation() {
         ),
       }}
     >
-      <StatusBar style={mode === "dark" ? "light" : "dark"} />
+      <StatusBar style="dark" />
       <Stack
         screenOptions={{
           headerShown: false,

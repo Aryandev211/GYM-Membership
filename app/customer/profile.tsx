@@ -2,8 +2,7 @@ import { MaterialCommunityIcons } from "@expo/vector-icons";
 import * as ImagePicker from "expo-image-picker";
 import { Redirect, useRouter } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
-import { Image, ScrollView, StyleSheet, View } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Image, StyleSheet, View } from "react-native";
 import { ActivityIndicator, Avatar, Text, TextInput } from "react-native-paper";
 import {
   getMemberPortalAccount,
@@ -12,16 +11,21 @@ import {
   uploadMemberMedia,
 } from "../../src/backend";
 import { useAuth } from "../../src/auth";
-import { PageHeader, Panel } from "../../src/components";
+import { AppleBentoCard } from "../../src/apple-ui";
 import { LiquidGlassButton, LiquidGlassSurface } from "../../src/liquid-glass";
-import { createCommonStyles, Palette, radius, withAlpha } from "../../src/theme";
+import { MemberAppShell } from "../../src/member-shell";
+import { motionDuration, MotionFadeSlide } from "../../src/motion";
+import { fontFamilies, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
 export default function CustomerProfileScreen() {
   const router = useRouter();
   const { colors } = useAppTheme();
   const styles = useMemo(() => createStyles(colors), [colors]);
-  const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
+  const inputTheme = useMemo(
+    () => ({ colors: { background: colors.surfaceContainerLowest } }),
+    [colors.surfaceContainerLowest],
+  );
   const { session, isAdmin, loading: authLoading } = useAuth();
   const [account, setAccount] = useState<MemberPortalAccount | null>(null);
   const [displayName, setDisplayName] = useState("");
@@ -35,7 +39,7 @@ export default function CustomerProfileScreen() {
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!session || !authLoading && isAdmin) return;
+    if (!session || (!authLoading && isAdmin)) return;
     let active = true;
     void getMemberPortalAccount().then((nextAccount) => {
       if (!active) return;
@@ -75,11 +79,12 @@ export default function CustomerProfileScreen() {
         setError("Choose an image smaller than 50 MB.");
         return;
       }
+      const rawMime = (asset.mimeType ?? "image/jpeg").split(";")[0].trim().toLowerCase().replace("image/jpg", "image/jpeg");
       const path = await uploadMemberMedia({
         uri: asset.uri,
         userId: session!.user.id,
         folder: "avatars",
-        contentType: asset.mimeType ?? "image/jpeg",
+        contentType: rawMime,
       });
       setAvatarPath(path);
       setAvatarPreview(asset.uri);
@@ -124,15 +129,14 @@ export default function CustomerProfileScreen() {
   const avatar = avatarPreview ?? account?.avatarUrl;
 
   return (
-    <SafeAreaView style={styles.screen} edges={["top"]}>
-      <ScrollView contentContainerStyle={[commonStyles.page, commonStyles.pageWide]} keyboardShouldPersistTaps="handled">
-        <PageHeader
-          eyebrow="Member account"
-          title="Your profile"
-          subtitle="Keep your member details and community profile up to date."
-          action={<LiquidGlassButton variant="ghost" onPress={() => router.replace("/customer/portal")}>Back to account</LiquidGlassButton>}
-        />
-        <Panel style={styles.form}>
+    <MemberAppShell
+      eyebrow="Profile"
+      title="Your profile"
+      subtitle="Keep your member details and community handle up to date."
+      maxWidth={780}
+    >
+      <MotionFadeSlide delay={40} duration={motionDuration.long1} offset={16}>
+        <AppleBentoCard style={styles.form}>
           {loading ? (
             <ActivityIndicator color={colors.primary} />
           ) : !account ? (
@@ -149,9 +153,9 @@ export default function CustomerProfileScreen() {
                 ) : (
                   <Avatar.Text
                     size={76}
-                    label={displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase()}
-                    style={{ backgroundColor: withAlpha(colors.primary, 0.14) }}
-                    color={colors.primary}
+                    label={displayName.trim().split(/\s+/).slice(0, 2).map((part) => part[0] ?? "").join("").toUpperCase() || "M"}
+                    style={{ backgroundColor: withAlpha(colors.primary, 0.2) }}
+                    color={colors.onPrimaryContainer}
                   />
                 )}
                 <View style={styles.avatarCopy}>
@@ -167,27 +171,33 @@ export default function CustomerProfileScreen() {
                 value={displayName}
                 onChangeText={setDisplayName}
                 mode="outlined"
+                theme={inputTheme}
                 autoCapitalize="words"
                 style={styles.input}
+                outlineStyle={styles.inputOutline}
               />
               <TextInput
                 label="Username"
                 value={username}
                 onChangeText={setUsername}
                 mode="outlined"
+                theme={inputTheme}
                 autoCapitalize="none"
                 autoCorrect={false}
                 left={<TextInput.Icon icon="at" />}
                 style={styles.input}
+                outlineStyle={styles.inputOutline}
               />
               <TextInput
                 label="About you"
                 value={bio}
                 onChangeText={setBio}
                 mode="outlined"
+                theme={inputTheme}
                 multiline
                 maxLength={280}
                 style={[styles.input, styles.bio]}
+                outlineStyle={styles.inputOutline}
               />
               <View style={styles.verifiedRows}>
                 <View style={styles.verified}>
@@ -200,7 +210,7 @@ export default function CustomerProfileScreen() {
                 </View>
               </View>
               {error ? (
-                <LiquidGlassSurface effect="clear" tintColor={withAlpha(colors.error, 0.1)} style={styles.message}>
+                <LiquidGlassSurface effect="clear" borderRadius={radius.small} tintColor={withAlpha(colors.error, 0.18)} style={styles.message}>
                   <Text variant="bodySmall" style={styles.error}>{error}</Text>
                 </LiquidGlassSurface>
               ) : null}
@@ -210,22 +220,22 @@ export default function CustomerProfileScreen() {
               </LiquidGlassButton>
             </>
           )}
-        </Panel>
-      </ScrollView>
-    </SafeAreaView>
+        </AppleBentoCard>
+      </MotionFadeSlide>
+    </MemberAppShell>
   );
 }
 
 const createStyles = (palette: Palette) => StyleSheet.create({
-  screen: { flex: 1, backgroundColor: "transparent" },
-  form: { padding: 24, gap: 16, maxWidth: 760, width: "100%", alignSelf: "center" },
-  title: { color: palette.onSurface, fontWeight: "700" },
+  form: { padding: 26, gap: 16, width: "100%", alignSelf: "center" },
+  title: { color: palette.onSurface, fontFamily: fontFamilies.bold, fontWeight: "700" },
   subtitle: { color: palette.onSurfaceVariant },
   input: { backgroundColor: palette.surfaceContainerLowest },
+  inputOutline: { borderRadius: radius.control },
   bio: { minHeight: 100 },
-  avatarRow: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 8 },
+  avatarRow: { flexDirection: "row", alignItems: "center", gap: 16, marginBottom: 4 },
   avatar: { width: 76, height: 76, borderRadius: radius.pill },
-  avatarCopy: { flex: 1, alignItems: "flex-start", gap: 5 },
+  avatarCopy: { flex: 1, alignItems: "flex-start", gap: 6 },
   verifiedRows: { flexDirection: "row", flexWrap: "wrap", gap: 14 },
   verified: { flexDirection: "row", alignItems: "center", gap: 6 },
   message: { padding: 10 },

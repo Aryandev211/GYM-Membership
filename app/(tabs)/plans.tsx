@@ -1,7 +1,7 @@
 import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { useFocusEffect } from "expo-router";
 import { useCallback, useMemo, useRef, useState } from "react";
-import { Platform, ScrollView, StyleSheet, View } from "react-native";
+import { ScrollView, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { ActivityIndicator, Divider, ProgressBar, Text, TextInput } from "react-native-paper";
 import {
@@ -20,12 +20,12 @@ import {
 import { LiquidGlassButton } from "../../src/liquid-glass";
 import { MembershipPlan } from "../../src/data";
 import { MotionFadeSlide, motionDuration } from "../../src/motion";
-import { createCommonStyles, Palette, radius, ThemeMode, withAlpha } from "../../src/theme";
+import { createCommonStyles, Palette, radius, withAlpha } from "../../src/theme";
 import { useAppTheme } from "../../src/theme-context";
 
 export default function PlansScreen() {
-  const { colors, mode } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors, mode), [colors, mode]);
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const { isDesktop, isTablet, isWide } = useResponsiveLayout();
 
@@ -38,6 +38,10 @@ export default function PlansScreen() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const hasLoadedRef = useRef(false);
+  const inputTheme = useMemo(
+    () => ({ colors: { background: colors.surfaceContainerLowest } }),
+    [colors.surfaceContainerLowest],
+  );
 
   const refresh = useCallback(async () => {
     if (!hasLoadedRef.current) setLoading(true);
@@ -114,7 +118,7 @@ export default function PlansScreen() {
                 style={[
                   styles.summaryIcon,
                   {
-                    backgroundColor: withAlpha(colors.primary, mode === "dark" ? 0.22 : 0.12),
+                    backgroundColor: withAlpha(colors.primary, 0.22),
                     borderColor: withAlpha(colors.primary, 0.28),
                   },
                 ]}
@@ -142,7 +146,7 @@ export default function PlansScreen() {
                 style={[
                   styles.summaryIcon,
                   {
-                    backgroundColor: withAlpha(colors.primary, mode === "dark" ? 0.22 : 0.12),
+                    backgroundColor: withAlpha(colors.primary, 0.22),
                     borderColor: withAlpha(colors.primary, 0.28),
                   },
                 ]}
@@ -310,8 +314,10 @@ export default function PlansScreen() {
                       value={termPrices[term.id] ?? ""}
                       onChangeText={(value) => setTermPrices((current) => ({ ...current, [term.id]: value }))}
                       mode="outlined"
+                      theme={inputTheme}
                       keyboardType="decimal-pad"
                       style={styles.termPriceInput}
+                      outlineStyle={styles.termPriceOutline}
                     />
                     <LiquidGlassButton
                       size="small"
@@ -346,7 +352,7 @@ export default function PlansScreen() {
   );
 }
 
-const createStyles = (palette: Palette, mode: ThemeMode) =>
+const createStyles = (palette: Palette) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -410,6 +416,9 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       flex: 1,
       backgroundColor: palette.surfaceContainerLowest,
     },
+    termPriceOutline: {
+      borderRadius: radius.control,
+    },
     planGrid: {
       gap: 16,
     },
@@ -423,9 +432,8 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       borderRadius: radius.card,
     },
     planCardFeatured: {
-      borderColor: withAlpha(palette.primary, 0.6),
-      ...(Platform.OS === "web" ? { borderTopColor: withAlpha(palette.primary, 0.72) } : undefined),
-      borderWidth: 1.5,
+      borderColor: withAlpha(palette.primary, 0.55),
+      borderWidth: 1,
     },
     planCardDesktop: {
       flex: 1,
@@ -437,11 +445,11 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     planHeader: {
       padding: 20,
-      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.04 : 0.025),
+      backgroundColor: withAlpha(palette.onSurface, 0.04),
       gap: 8,
     },
     planHeaderFeatured: {
-      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.18 : 0.08),
+      backgroundColor: withAlpha(palette.primary, 0.09),
     },
     planHeaderTop: {
       flexDirection: "row",
@@ -453,7 +461,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       width: 44,
       height: 44,
       borderRadius: 13,
-      backgroundColor: withAlpha(palette.primary, mode === "dark" ? 0.2 : 0.1),
+      backgroundColor: withAlpha(palette.primary, 0.2),
       alignItems: "center",
       justifyContent: "center",
     },
@@ -516,7 +524,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     enrollmentBar: {
       height: 6,
       borderRadius: 3,
-      backgroundColor: withAlpha(palette.onSurface, mode === "dark" ? 0.12 : 0.08),
+      backgroundColor: withAlpha(palette.onSurface, 0.12),
     },
     featureDivider: {
       backgroundColor: palette.outlineVariant,

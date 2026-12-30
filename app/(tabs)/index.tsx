@@ -39,7 +39,6 @@ import {
   glassElevation,
   Palette,
   radius,
-  ThemeMode,
   webBackdropBlur,
   withAlpha,
 } from "../../src/theme";
@@ -47,8 +46,8 @@ import { useAppTheme } from "../../src/theme-context";
 
 export default function OverviewScreen() {
   const router = useRouter();
-  const { colors, mode, toggleTheme } = useAppTheme();
-  const styles = useMemo(() => createStyles(colors, mode), [colors, mode]);
+  const { colors } = useAppTheme();
+  const styles = useMemo(() => createStyles(colors), [colors]);
   const commonStyles = useMemo(() => createCommonStyles(colors), [colors]);
   const { isDesktop, isMobile, isWide } = useResponsiveLayout();
   const { session, signOut } = useAuth();
@@ -194,14 +193,6 @@ export default function OverviewScreen() {
                 />
                 <Divider />
                 <Menu.Item
-                  title={mode === "dark" ? "Switch to light theme" : "Switch to dark theme"}
-                  leadingIcon={mode === "dark" ? "white-balance-sunny" : "weather-night"}
-                  onPress={() => {
-                    setMenuVisible(false);
-                    toggleTheme();
-                  }}
-                />
-                <Menu.Item
                   title="Sign out"
                   leadingIcon="logout"
                   onPress={handleSignOut}
@@ -215,7 +206,7 @@ export default function OverviewScreen() {
           <LiquidGlassSurface
             effect="clear"
             borderRadius={radius.control}
-            tintColor={withAlpha(colors.error, mode === "dark" ? 0.22 : 0.12)}
+            tintColor={withAlpha(colors.error, 0.22)}
             style={[styles.errorBanner, { borderColor: withAlpha(colors.error, 0.35) }]}
           >
             <MaterialCommunityIcons
@@ -366,7 +357,7 @@ export default function OverviewScreen() {
                         color={
                           item.active
                             ? colors.primary
-                            : withAlpha(colors.onSurface, mode === "dark" ? 0.3 : 0.18)
+                            : withAlpha(colors.primary, 0.24)
                         }
                         delay={140 + idx * 35}
                         style={styles.bar}
@@ -525,7 +516,7 @@ export default function OverviewScreen() {
   );
 }
 
-const createStyles = (palette: Palette, mode: ThemeMode) =>
+const createStyles = (palette: Palette) =>
   StyleSheet.create({
     screen: {
       flex: 1,
@@ -541,7 +532,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       borderRadius: radius.medium,
       borderWidth: StyleSheet.hairlineWidth,
       borderColor: palette.outlineVariant,
-      ...glassElevation(mode, 3),
+      ...glassElevation("light", 3),
       ...webBackdropBlur(22),
     },
     errorBanner: {
@@ -579,7 +570,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     kpiCellDesktopDivider: {
       borderRightWidth: StyleSheet.hairlineWidth,
-      borderRightColor: withAlpha(palette.onSurface, mode === "dark" ? 0.16 : 0.1),
+      borderRightColor: withAlpha(palette.onSurface, 0.16),
     },
     kpiRowMobile: {
       flexDirection: "row",
@@ -587,7 +578,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     kpiRowDivider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: withAlpha(palette.onSurface, mode === "dark" ? 0.16 : 0.1),
+      borderBottomColor: withAlpha(palette.onSurface, 0.16),
     },
     kpiCellMobile: {
       flex: 1,
@@ -596,7 +587,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     kpiCellMobileDivider: {
       borderRightWidth: StyleSheet.hairlineWidth,
-      borderRightColor: withAlpha(palette.onSurface, mode === "dark" ? 0.16 : 0.1),
+      borderRightColor: withAlpha(palette.onSurface, 0.16),
     },
     kpiItemMobile: {
       flex: 1,
@@ -622,11 +613,12 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
       gap: 16,
     },
     dataPanel: {
-      backgroundColor: mode === "dark" ? palette.surfaceContainerHigh : palette.surfaceContainerLowest,
+      backgroundColor: palette.surfaceContainerHigh,
       borderRadius: radius.medium,
-      borderColor: withAlpha(palette.onSurface, mode === "dark" ? 0.1 : 0.08),
+      borderColor: palette.outlineVariant,
       borderWidth: StyleSheet.hairlineWidth,
       overflow: "hidden",
+      ...glassElevation("light", 1),
     },
     chartColDesktop: {
       flex: 1.5,
@@ -710,7 +702,7 @@ const createStyles = (palette: Palette, mode: ThemeMode) =>
     },
     quickItemDivider: {
       borderBottomWidth: StyleSheet.hairlineWidth,
-      borderBottomColor: withAlpha(palette.onSurface, mode === "dark" ? 0.1 : 0.08),
+      borderBottomColor: withAlpha(palette.onSurface, 0.1),
     },
     quickItemContent: {
       flexDirection: "row",

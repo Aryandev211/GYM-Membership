@@ -1,12 +1,29 @@
 import { Platform, StyleSheet } from "react-native";
-import { configureFonts, MD3DarkTheme, MD3LightTheme } from "react-native-paper";
+import { configureFonts, MD3LightTheme } from "react-native-paper";
 import type { MD3Theme } from "react-native-paper";
 
+const webSansStack =
+  '-apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Helvetica Neue", Helvetica, Arial, sans-serif';
+
 export const fontFamilies = {
-  regular: "GoogleSans_400Regular",
-  medium: "GoogleSans_500Medium",
-  bold: "GoogleSans_700Bold",
+  regular: Platform.select<string>({ web: webSansStack, default: "GoogleSans_400Regular" }),
+  medium: Platform.select<string>({ web: webSansStack, default: "GoogleSans_500Medium" }),
+  bold: Platform.select<string>({ web: webSansStack, default: "GoogleSans_700Bold" }),
 };
+
+/**
+ * Core brand wave & indigo palette inspired by the animated Duet-style login flow.
+ */
+export const brandWaveColors = {
+  splashIndigo: "#3E44ED",
+  deepMidnight: "#1B1E6B",
+  royalIndigo: "#3B43EC",
+  primaryButton: "#5256F5",
+  primaryButtonHover: "#4347E8",
+  skyPeriwinkle: "#6B9FFA",
+  irisViolet: "#977AF9",
+  orchidLavender: "#D27FFA",
+} as const;
 
 /**
  * Converts a 6-digit hex color to an rgba() string with the requested opacity.
@@ -21,13 +38,13 @@ export function withAlpha(hex: string, alpha: number): string {
 }
 
 /**
- * CSS backdrop-filter for Liquid Glass surfaces on Web.
+ * CSS backdrop-filter for frosted glass surfaces on Web.
  * Safely returns an empty object on native iOS/Android.
  */
 export function webBackdropBlur(
   blurPx = 22,
   saturation = 180,
-  brightness = 1.02,
+  brightness = 1.01,
 ): Record<string, unknown> {
   if (Platform.OS !== "web") return {};
   const filter = `blur(${blurPx}px) saturate(${saturation}%) brightness(${brightness})`;
@@ -38,39 +55,32 @@ export function webBackdropBlur(
 }
 
 /**
- * Smooth CSS transitions for interactive glass elements on Web.
+ * Smooth CSS transitions aligned with fluid cubic-bezier(0.16, 1, 0.3, 1) motion.
  */
-export function webSmoothTransition(durationMs = 220): Record<string, unknown> {
+export function webSmoothTransition(durationMs = 280): Record<string, unknown> {
   if (Platform.OS !== "web") return {};
   return {
-    transitionProperty: "transform, box-shadow, background-color, border-color, opacity",
+    transitionProperty: "transform, box-shadow, background-color, border-color, opacity, color",
     transitionDuration: `${durationMs}ms`,
-    transitionTimingFunction: "cubic-bezier(0.22, 1, 0.36, 1)",
+    transitionTimingFunction: "cubic-bezier(0.16, 1, 0.3, 1)",
   };
 }
 
 /**
- * Apple iOS Liquid Glass elevation & specular inset highlights.
+ * Soft daylight indigo-tinted card elevation & specular rim highlights.
  */
 export function glassElevation(
-  mode: ThemeMode,
+  _mode: ThemeMode = "light",
   level: 1 | 2 | 3 = 1,
   withInsetHighlight = true,
 ) {
   if (Platform.OS === "web") {
-    const insetLight = mode === "dark"
-      ? "inset 0 1px 0 rgba(255,255,255,0.08), inset 0 -0.5px 0 rgba(255,255,255,0.03)"
-      : "inset 0 1px 0 rgba(255,255,255,0.92), inset 0 -0.5px 0 rgba(0,0,0,0.04)";
+    const insetLight =
+      "inset 0 1px 0 rgba(255,255,255,0.9), inset 0 -0.5px 0 rgba(20,22,46,0.03)";
     const outer = {
-      1: mode === "dark"
-        ? "0 2px 10px rgba(0,0,0,0.45), 0 1px 2px rgba(0,0,0,0.3)"
-        : "0 2px 10px rgba(0,0,0,0.04), 0 1px 2px rgba(0,0,0,0.03)",
-      2: mode === "dark"
-        ? "0 8px 24px rgba(0,0,0,0.55), 0 2px 6px rgba(0,0,0,0.35)"
-        : "0 8px 24px rgba(0,0,0,0.07), 0 2px 6px rgba(0,0,0,0.04)",
-      3: mode === "dark"
-        ? "0 16px 40px rgba(0,0,0,0.68), 0 4px 12px rgba(0,0,0,0.4)"
-        : "0 16px 40px rgba(0,0,0,0.11), 0 4px 12px rgba(0,0,0,0.05)",
+      1: "0 4px 14px rgba(24,29,88,0.05), 0 1px 3px rgba(24,29,88,0.04)",
+      2: "0 10px 28px rgba(24,29,88,0.08), 0 2px 6px rgba(24,29,88,0.04)",
+      3: "0 20px 48px rgba(24,29,88,0.12), 0 4px 14px rgba(24,29,88,0.06)",
     }[level];
     return {
       boxShadow: withInsetHighlight ? `${outer}, ${insetLight}` : outer,
@@ -78,16 +88,16 @@ export function glassElevation(
   }
 
   const native = {
-    1: { shadowOffset: { width: 0, height: 2 }, shadowOpacity: mode === "dark" ? 0.35 : 0.05, shadowRadius: 6, elevation: 2 },
-    2: { shadowOffset: { width: 0, height: 5 }, shadowOpacity: mode === "dark" ? 0.45 : 0.08, shadowRadius: 12, elevation: 4 },
-    3: { shadowOffset: { width: 0, height: 10 }, shadowOpacity: mode === "dark" ? 0.55 : 0.12, shadowRadius: 20, elevation: 8 },
+    1: { shadowOffset: { width: 0, height: 2 }, shadowOpacity: 0.06, shadowRadius: 8, elevation: 2 },
+    2: { shadowOffset: { width: 0, height: 6 }, shadowOpacity: 0.09, shadowRadius: 14, elevation: 4 },
+    3: { shadowOffset: { width: 0, height: 12 }, shadowOpacity: 0.14, shadowRadius: 24, elevation: 8 },
   };
-  return { shadowColor: "#000000", ...native[level] };
+  return { shadowColor: "#1B1E6B", ...native[level] };
 }
 
 export const m3Elevation = glassElevation;
 
-export type ThemeMode = "light" | "dark";
+export type ThemeMode = "light";
 
 export type Palette = {
   primary: string;
@@ -153,9 +163,9 @@ export type Palette = {
 };
 
 /**
- * Authentic Apple iOS System Colors (Light & Dark)
- * - Light: systemGroupedBackground (#F2F2F7), white glass cards, systemBlue (#007AFF)
- * - Dark: true systemBackground (#000000), secondarySystemGrouped (#1C1C1E), systemBlue (#0A84FF)
+ * Pulse Club Light Indigo-Wave Palette
+ * Pearl #F4F6FC canvas layered with crisp #FFFFFF cards, #14162E primary ink,
+ * #666A86 secondary slate, and #5256F5 / #977AF9 royal indigo-violet accents.
  */
 const iosPalettes: Record<
   ThemeMode,
@@ -165,110 +175,59 @@ const iosPalettes: Record<
   >
 > = {
   light: {
-    primary: "#005FCC",
+    primary: "#5256F5", // Vivid royal indigo CTA from video
     onPrimary: "#FFFFFF",
-    primaryContainer: "#DCEBFF",
-    onPrimaryContainer: "#004099",
-    secondary: "#5856D6", // iOS systemIndigo
+    primaryContainer: "#EBECFF",
+    onPrimaryContainer: "#4347E8",
+    secondary: "#7A69FA", // Periwinkle violet wave accent
     onSecondary: "#FFFFFF",
-    secondaryContainer: "#E5E5FA",
-    onSecondaryContainer: "#2E2C94",
-    tertiary: "#006B75",
-    onTertiary: "#FFFFFF",
-    tertiaryContainer: "#D4F4FA",
-    onTertiaryContainer: "#004A54",
-    error: "#B3261E",
+    secondaryContainer: "#EFEAFE",
+    onSecondaryContainer: "#5B48E2",
+    tertiary: "#D27FFA", // Orchid lavender highlight
+    onTertiary: "#2E0C47",
+    tertiaryContainer: "#F9EBFF",
+    onTertiaryContainer: "#8C30C9",
+    error: "#E5484D",
     onError: "#FFFFFF",
-    errorContainer: "#FFE5E3",
-    onErrorContainer: "#9E140C",
-    success: "#1B6E2F",
+    errorContainer: "#FEECEE",
+    onErrorContainer: "#C62828",
+    success: "#12B76A",
     onSuccess: "#FFFFFF",
-    successContainer: "#DAF7E2",
-    onSuccessContainer: "#0F5C24",
-    warning: "#945000",
+    successContainer: "#ECFDF3",
+    onSuccessContainer: "#027A48",
+    warning: "#F59E0B",
     onWarning: "#FFFFFF",
-    warningContainer: "#FFF0D6",
-    onWarningContainer: "#7A3D00",
-    background: "#F2F2F7", // iOS systemGroupedBackground
-    surface: "#F2F2F7",
-    surfaceContainerLowest: "#FFFFFF", // secondarySystemGroupedBackground
-    surfaceContainerLow: "#F9F9FB",
-    surfaceContainer: "#EFEFF4",
-    surfaceContainerHigh: "#E5E5EA", // systemGray5
-    surfaceContainerHighest: "#D1D1D6", // systemGray4
-    onSurface: "#000000", // iOS label
-    onSurfaceVariant: "#6C6C70", // iOS secondaryLabel
-    outline: "#8E8E93", // iOS systemGray
-    outlineVariant: "#C6C6C8", // iOS opaqueSeparator
-    inverseSurface: "#1C1C1E",
+    warningContainer: "#FEF3C7",
+    onWarningContainer: "#B45309",
+    background: "#F4F6FC", // Soft pearl-indigo canvas
+    surface: "#FFFFFF",
+    surfaceContainerLowest: "#FFFFFF",
+    surfaceContainerLow: "#F8F9FE",
+    surfaceContainer: "#EEF0FA",
+    surfaceContainerHigh: "#FFFFFF",
+    surfaceContainerHighest: "#E4E7F5",
+    onSurface: "#14162E", // Deep indigo-slate primary ink
+    onSurfaceVariant: "#666A86", // Muted cool slate copy
+    outline: "#9CA2BE",
+    outlineVariant: "#E6E8F3",
+    inverseSurface: "#1C1F59",
     inverseOnSurface: "#FFFFFF",
-    inversePrimary: "#0A84FF",
-    scrim: "#000000",
-    // iOS Liquid Glass Light
-    glassSurfaceRegular: "rgba(255, 255, 255, 0.78)",
-    glassSurfaceClear: "rgba(255, 255, 255, 0.56)",
-    glassSurfaceElevated: "rgba(255, 255, 255, 0.92)",
+    inversePrimary: "#7C89FF",
+    scrim: "rgba(18, 21, 58, 0.45)",
+    // Light frosted glass tokens
+    glassSurfaceRegular: "rgba(255, 255, 255, 0.88)",
+    glassSurfaceClear: "rgba(248, 249, 254, 0.78)",
+    glassSurfaceElevated: "rgba(255, 255, 255, 0.96)",
     glassBorderTop: "rgba(255, 255, 255, 0.96)",
-    glassBorderBottom: "rgba(60, 60, 67, 0.14)",
-    glassShimmer: "rgba(255, 255, 255, 0.65)",
-    glassOrbPrimary: "rgba(0, 122, 255, 0.14)",
-    glassOrbSecondary: "rgba(90, 200, 250, 0.16)",
-    glassOrbTertiary: "rgba(88, 86, 214, 0.10)",
-  },
-  dark: {
-    primary: "#0A84FF", // iOS dark systemBlue
-    onPrimary: "#001426",
-    primaryContainer: "#12345C",
-    onPrimaryContainer: "#7AC0FF",
-    secondary: "#5E5CE6", // iOS dark systemIndigo
-    onSecondary: "#FFFFFF",
-    secondaryContainer: "#25245C",
-    onSecondaryContainer: "#B4B3FF",
-    tertiary: "#64D2FF", // iOS dark systemTeal/Cyan
-    onTertiary: "#002B36",
-    tertiaryContainer: "#113D4D",
-    onTertiaryContainer: "#9EE7FF",
-    error: "#FF453A", // iOS dark systemRed
-    onError: "#FFFFFF",
-    errorContainer: "#4D1714",
-    onErrorContainer: "#FF8A83",
-    success: "#30D158", // iOS dark systemGreen
-    onSuccess: "#042E10",
-    successContainer: "#103D1D",
-    onSuccessContainer: "#73EB91",
-    warning: "#FF9F0A", // iOS dark systemOrange
-    onWarning: "#381F00",
-    warningContainer: "#4D3006",
-    onWarningContainer: "#FFC266",
-    background: "#000000", // iOS dark systemBackground
-    surface: "#000000",
-    surfaceContainerLowest: "#0B0E14",
-    surfaceContainerLow: "#080A0F",
-    surfaceContainer: "#0E121A",
-    surfaceContainerHigh: "#141924",
-    surfaceContainerHighest: "#1C2230",
-    onSurface: "#F3F5F8",
-    onSurfaceVariant: "#9AA3B2",
-    outline: "#6E7787",
-    outlineVariant: "#1F2633",
-    inverseSurface: "#151A24",
-    inverseOnSurface: "#F3F5F8",
-    inversePrimary: "#52A8FF",
-    scrim: "#000000",
-    // iOS Liquid Glass Dark
-    glassSurfaceRegular: "rgba(10, 13, 20, 0.86)",
-    glassSurfaceClear: "rgba(15, 19, 29, 0.72)",
-    glassSurfaceElevated: "rgba(12, 16, 24, 0.94)",
-    glassBorderTop: "rgba(255, 255, 255, 0.13)",
-    glassBorderBottom: "rgba(255, 255, 255, 0.06)",
-    glassShimmer: "rgba(255, 255, 255, 0.14)",
-    glassOrbPrimary: "rgba(10, 132, 255, 0.16)",
-    glassOrbSecondary: "rgba(94, 92, 230, 0.12)",
-    glassOrbTertiary: "rgba(100, 210, 255, 0.09)",
+    glassBorderBottom: "rgba(20, 22, 46, 0.08)",
+    glassShimmer: "rgba(82, 86, 245, 0.08)",
+    glassOrbPrimary: "rgba(82, 86, 245, 0.14)",
+    glassOrbSecondary: "rgba(122, 105, 250, 0.12)",
+    glassOrbTertiary: "rgba(210, 127, 250, 0.10)",
   },
 };
 
-export const getPalette = (mode: ThemeMode): Palette => {
+export const getPalette = (mode: ThemeMode = "light"): Palette => {
   const palette = iosPalettes[mode];
   return {
     ...palette,
@@ -285,8 +244,8 @@ export const getPalette = (mode: ThemeMode): Palette => {
   };
 };
 
-export const getMaterialTheme = (mode: ThemeMode): MD3Theme => {
-  const base = mode === "dark" ? MD3DarkTheme : MD3LightTheme;
+export const getMaterialTheme = (mode: ThemeMode = "light"): MD3Theme => {
+  const base = MD3LightTheme;
   const palette = getPalette(mode);
 
   const fontConfig = {
@@ -404,7 +363,7 @@ export const getMaterialTheme = (mode: ThemeMode): MD3Theme => {
 
   return {
     ...base,
-    dark: mode === "dark",
+    dark: false,
     roundness: 4,
     fonts: configureFonts({ config: fontConfig }),
     colors: {
@@ -445,7 +404,7 @@ export const getMaterialTheme = (mode: ThemeMode): MD3Theme => {
         level4: palette.surfaceContainerHigh,
         level5: palette.surfaceContainerHighest,
       },
-      backdrop: mode === "dark" ? "rgba(0, 0, 0, 0.7)" : "rgba(0, 0, 0, 0.32)",
+      backdrop: "rgba(20, 22, 46, 0.42)",
     },
   };
 };
@@ -462,9 +421,9 @@ export const spacing = {
 export const radius = {
   xs: 6,
   small: 10,
-  control: 14,
-  medium: 16,
-  card: 22,
+  control: 12,
+  medium: 18,
+  card: 24,
   large: 28,
   pill: 999,
 };
