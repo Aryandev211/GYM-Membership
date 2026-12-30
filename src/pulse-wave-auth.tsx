@@ -229,6 +229,7 @@ export function PulseWaveAuthScreen({
   const isDesktopCard = width / responsiveScale >= 620;
   const shouldPlaySplash =
     playSplashOnMount &&
+    Platform.OS !== "web" &&
     variant === "customer" &&
     initialMode === "login" &&
     !hasPlayedLaunchSplash &&
